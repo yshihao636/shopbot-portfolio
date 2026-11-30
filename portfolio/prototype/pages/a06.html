@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A06 人工工作台 · ShopBot 原型</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/evidence.js"></script>
+<script>
+window.PAGE = { id: "A06", title: "人工工作台", crumb: "人工工作台", headRight: '<span class="row"><span class="dot"></span>当前坐席: 小王</span>',
+  notes: {
+    basis: [
+      "高风险审核：Agent 暂停 → 坐席看工具结果和命中规则 → 通过或拒绝都要选原因 → Agent 继续执行。审核不等于接管（PRD 6.3、6.7）",
+      "摘要按 6.4 模板，含“风险提示”行，并提供只读的 Agent 判断链路入口（→ A05）",
+      "摘要下方列出本会话还没处理的问题；结束人工处理时选终态，再交还 Agent 处理剩余问题（PRD 3.2、7.1、6.5）",
+      "队列有“R5 专岗”标签页：R5 动作即使人工处理完也不会让 Agent 执行（PRD 5.5，动作契约 1.3）"
+    ],
+    diffs: [
+      "队列条目改为 mock-v1 订单对应的模拟会话（SO-A 退款审核、SO-D 已发货改地址 R5、SO-K 投诉、SO-H 物流调查），Figma 的 U-8834、U-4456 等示例条目未采用；用户号统一显示为脱敏的“U1（尾号 5678）”",
+      "订单信息按 mock-v1：SO-A 空气净化器 Pro Max ¥5,680.00，签收 11-04，退货 11-09 入库质检通过；Figma 为 SO20260628-8812、签收 06-28",
+      "风险提示中 Figma 写“30 天内第 2 次退款”；mock-v1 记录 U1 近 30 天退款 0 次，改为“30 天内第 1 次退款”",
+      "顶部“等待中 / 处理中”为本页模拟队列的计数；“今日已处理”与底部“今日处理量 / 平均处理时长 / 满意度”无线上数据，显示“未接入”",
+      "新增“接管会话”按钮：Figma 未单独画出接管入口。规格要求审核与接管分离，故“回复用户”“结束人工处理”在接管后才可用",
+      "新增“处理记录（模拟）”面板，按执行主体（坐席 / Agent / system）记录事件，用于展示审核与接管的区别",
+      "“本会话中还没处理的问题”把当前审核项也列为第 1 项，计数为“3 个待处理”（Figma 只列另外 2 项）；交还时按钮显示的“剩余 N 个问题”不含当前审核项",
+      "接管后若本单仍为“待审核”，不能结束人工处理或交还：须先通过 / 拒绝 / 转 R5，避免未审核的退款被记成已处理（Figma 未覆盖此状态）"
+    ]
+  } };
+</script>
+<style>
+  .split { display: grid; grid-template-columns: 400px 1fr; gap: 16px; align-items: start; }
+  .qtabs { display: flex; gap: 4px; padding: 12px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .qtabs button { padding: 4px 12px; border-radius: 6px; font-size: 13px; color: var(--sub); }
+  .qtabs button.on { background: var(--surface2); color: var(--ink); } .qtabs button[data-f="r5"] { color: var(--purple); } .qtabs button[data-f="r5"].on { background: var(--purple-bg); color: var(--purple); }
+  .qi { padding: 14px 16px; border-bottom: 1px solid var(--line); cursor: pointer; border-left: 2px solid transparent; }
+  .qi:hover { background: var(--bg2); } .qi.on { background: var(--surface2); border-left-color: var(--teal); }
+  .qi .row { justify-content: space-between; }
+  .sec { border: 1px solid var(--line); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+  .sec.ai { background: var(--bg2); border-color: var(--line); } .sec.hitl { border-color: var(--amber-line); } .sec.r5 { border-color: rgba(176,163,214,.35); background: var(--purple-bg); }
+  .kvs { display: grid; grid-template-columns: 76px 1fr; gap: 6px 12px; } .kvs > :nth-child(odd) { color: var(--mute); }
+  .issue { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 8px; background: var(--bg2); }
+  .issue .n { width: 20px; height: 20px; border-radius: 50%; background: var(--line); display: grid; place-items: center; font-size: 11px; flex: none; }
+  .issue.done { opacity: .6; } .issue.active { background: var(--teal-bg); }
+  .reasons { background: var(--bg2); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .chip { cursor: pointer; }
+  .err-tip { color: var(--red); font-size: 12px; }
+  .log { font-size: 12px; display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow: auto; }
+  .log div { display: grid; grid-template-columns: 54px 64px 1fr; gap: 8px; }
+  textarea { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 10px; font: inherit; font-size: 13px; resize: vertical; }
+  textarea:disabled { background: var(--bg2); color: var(--mute); }
+  .ctl { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 4px; font-size: 12px; font-weight: 600; }
+  .ctl.agent { background: var(--surface2); color: var(--sub); } .ctl.agent.wait { background: var(--amber-bg); color: var(--amber); } .ctl.human { background: var(--blue-bg); color: var(--blue); }
+</style>
+</head>
+<body class="admin">
+<main class="a-body">
+  <div class="grid g3">
+    <div class="kpi"><span class="ico" style="background:var(--orange-bg)"><img src="../assets/icons/stat-waiting.svg" alt=""></span><div><div class="lab">等待中</div><div class="val" id="cWait"></div><div class="sub">本页模拟队列 <span data-idn-sim></span></div></div></div>
+    <div class="kpi"><span class="ico"><img src="../assets/icons/stat-processing.svg" alt=""></span><div><div class="lab">处理中</div><div class="val" id="cDoing"></div><div class="sub">本页模拟队列 <span data-idn-sim></span></div></div></div>
+    <div class="kpi"><span class="ico" style="background:var(--green-bg)"><img src="../assets/icons/stat-done.svg" alt=""></span><div><div class="lab">今日已处理</div><div class="val"><span class="na">未接入 / 暂无真实数据</span></div></div></div>
+  </div>
+  <div class="split">
+    <section class="panel" style="padding:0" aria-label="队列">
+      <div class="qtabs" id="qtabs" role="tablist">
+        <button data-f="all" class="on">全部</button><button data-f="high">高优先级</button><button data-f="refund">退款审核</button><button data-f="complaint">投诉处理</button><button data-f="r5">R5 专岗</button>
+      </div>
+      <div id="queue"></div>
+    </section>
+    <section class="panel col" style="gap:16px" id="detail" aria-label="工单详情"></section>
+  </div>
+  <div class="panel row" style="gap:32px;padding:14px 20px">
+    <span class="muted">今日处理量 <span class="na">未接入</span></span><span class="muted">平均处理时长 <span class="na">未接入</span></span><span class="muted">满意度 <span class="na">未接入</span></span>
+  </div>
+</main>
+<script src="../assets/app.js"></script>
+<script>
+window.PAGE_INIT = function () {
+  var SB = window.SB, $ = SB.$, esc = SB.esc;
+  SB.$$("[data-idn-sim]").forEach(function (e) { e.outerHTML = SB.idn("sim", "模拟"); });
+  var Q = [
+    { id: "q1", kind: "refund", high: true, title: "退款审核", user: "U1（尾号 5678）", wait: "等待 8 分钟", amount: "¥5,680", order: "SO-A", status: "待审核", control: "agent",
+      goals: [{ n: "SO-A 退货退款 ¥5,680", intent: "退货退款 · 当前审核项", st: "active" }, { n: "开具发票", intent: "发票申请 · 用户 14:05 提出 · 尚未开始", st: "todo" }, { n: "退款多久到账", intent: "退款到账时效 · 待本单审核后答复", st: "todo" }],
+      log: [] },
+    { id: "q2", kind: "r5", title: "R5 专岗 · 已发货改地址", user: "U1（尾号 5678）", wait: "等待 6 分钟", amount: "-", order: "SO-D", status: "待专岗处理", control: "agent", goals: [{ n: "SO-D 已发货改地址", intent: "I10 修改地址/信息 · R5", st: "active" }], log: [] },
+    { id: "q3", kind: "complaint", title: "投诉 · 退货期限申诉", user: "U1（尾号 5678）", wait: "等待 15 分钟", amount: "-", order: "SO-K", status: "已提交工单", control: "agent", goals: [{ n: "SO-K 退款被拒投诉", intent: "I31 投诉 · 工单由人处理", st: "active" }], log: [] },
+    { id: "q4", kind: "normal", title: "物流调查", user: "U1（尾号 5678）", wait: "等待 5 分钟", amount: "-", order: "SO-H", status: "已提交工单", control: "agent", goals: [{ n: "SO-H 签收争议调查", intent: "I15 物流异常 · 工单由人处理", st: "active" }], log: [] }
+  ];
+  var filter = "all", cur = "q1", sel = null, now = 14;
+  function t() { now++; return "14:" + (now < 10 ? "0" : "") + now; }
+  function log(item, actor, text) { item.log.push([t(), actor, text]); }
+  function counts() {
+    $("#cWait").textContent = Q.filter(function (q) { return /^待/.test(q.status); }).length;
+    $("#cDoing").textContent = Q.filter(function (q) { return q.control === "human"; }).length;
+  }
+  function tagFor(q) {
+    if (q.kind === "r5") return '<span class="tag purple">R5 专岗</span>';
+    if (q.high) return '<span class="tag line">高优先级</span>';
+    if (q.kind === "complaint") return '<span class="tag line">投诉</span>';
+    return '<span class="tag">普通</span>';
+  }
+  function renderQueue() {
+    var list = Q.filter(function (q) {
+      return filter === "all" || (filter === "high" && q.high) || (filter === "refund" && q.kind === "refund") || (filter === "complaint" && q.kind === "complaint") || (filter === "r5" && q.kind === "r5");
+    });
+    $("#queue").innerHTML = list.map(function (q) {
+      return '<div class="qi' + (q.id === cur ? " on" : "") + '" data-q="' + q.id + '" tabindex="0"><div class="row">' + tagFor(q) + '<span class="xs muted">' + q.wait + "</span></div>" +
+        '<div class="row mt4"><span>' + esc(q.user) + ' <span class="muted small">' + esc(q.title) + '</span></span><b class="num">' + q.amount + "</b></div>" +
+        '<div class="xs muted mt4">' + esc(q.status) + (q.control === "human" ? " · 坐席接管中" : "") + "</div></div>";
+    }).join("") || '<div class="empty" style="margin:16px">该分类下暂无会话</div>';
+    counts();
+  }
+  $("#qtabs").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-f]"); if (!b) return; filter = b.getAttribute("data-f");
+    SB.$$("#qtabs button").forEach(function (x) { x.classList.toggle("on", x === b); }); renderQueue();
+  });
+  $("#queue").addEventListener("click", function (e) { var r = e.target.closest("[data-q]"); if (!r) return; cur = r.getAttribute("data-q"); sel = null; renderQueue(); renderDetail(); });
+
+  function item() { return Q.filter(function (q) { return q.id === cur; })[0]; }
+  function goalsHtml(q) {
+    var rest = q.goals.filter(function (g) { return g.st !== "done"; }).length;
+    return '<div class="sec"><div class="row between"><b>本会话中还没处理的问题</b><span class="tag orange">' + rest + ' 个待处理</span></div>' +
+      q.goals.map(function (g, i) { return '<div class="issue ' + (g.st === "done" ? "done" : g.st === "active" ? "active" : "") + '"><span class="n">' + (i + 1) + "</span><b>" + esc(g.n) + '</b><span class="muted small">' + esc(g.intent) + "</span>" + (g.st === "done" ? ' <span class="tag green">已处理</span>' : g.st === "active" ? ' <span class="tag amber">处理中</span>' : "") + "</div>"; }).join("") +
+      '<div class="note">结束人工处理时可交还 Agent，按顺序继续处理以上问题</div></div>';
+  }
+  function logHtml(q) {
+    return '<div class="sec"><div class="row between"><b>处理记录</b>' + SB.idn("sim", "模拟") + '</div><div class="log">' +
+      (q.log.length ? q.log.map(function (l) { return "<div><span class='num muted'>" + l[0] + "</span><b>" + esc(l[1]) + "</b><span>" + esc(l[2]) + "</span></div>"; }).join("") : "<span class='muted'>暂无</span>") + "</div></div>";
+  }
+  function controlHtml(q) {
+    return q.control === "human"
+      ? '<span class="ctl human">坐席接管中 · Agent 不发消息、不执行</span>'
+      : '<span class="ctl agent' + (q.status === "待审核" ? " wait" : "") + '">Agent 主控' + (q.status === "待审核" ? " · 本动作暂停等待审核" : "") + "</span>";
+  }
+  function renderDetail() {
+    var q = item(), d = $("#detail");
+    var head = '<div class="row between"><div><div class="muted small">工单编号: WK-模拟-' + q.id.slice(1) + "　用户: " + esc(q.user) + '</div><div class="row mt8">' + '<span class="tag">' + esc(q.title) + "</span>" + tagFor(q) + '<span class="tag line">' + q.wait + "</span></div></div>" +
+      '<div class="col" style="align-items:flex-end">' + controlHtml(q) + (q.control === "human" ? "" : '<button class="btn ghost sm" id="takeover">接管会话</button>') + "</div></div>";
+    var body = "";
+    if (q.kind === "refund") body = refundBody(q);
+    else if (q.kind === "r5") body = r5Body(q);
+    else body = '<div class="sec ai"><b>AI 对话摘要</b><div class="kvs"><span>用户问题</span><span>' + (q.order === "SO-K" ? "SO-K 保温杯退货被拒（超出 7 天无理由期限），要求投诉" : "SO-H 电动牙刷物流显示驿站代收，用户称未收到") + '</span><span>当前状态</span><span>工单已由用户确认创建，等待人工处理</span><span>建议</span><span>' + (q.order === "SO-K" ? "核实情况后回复；关闭投诉只能由人处理（R5）" : "联系驿站核实签收") + "</span></div></div>" + goalsHtml(q);
+    d.innerHTML = head + body + endCard(q) + logHtml(q);
+    bindDetail(q);
+  }
+  function refundBody(q) {
+    var reviewed = q.status !== "待审核";
+    return '<div class="sec ai"><div class="row between"><b class="row"><img src="../assets/icons/ai-summary.svg" alt="" width="16" height="16">AI 对话摘要</b><a class="btn ghost sm" href="a05.html">查看 Agent 判断链路（只读）→</a></div>' +
+      '<div class="kvs"><span>用户问题</span><span>申请退款 ¥5,680，订单 SO-A</span><span>已完成</span><span>意图识别 → 身份验证 → 风控检查</span><span>当前卡点</span><span>金额超过自动退款阈值（¥500）</span>' +
+      '<span>工具结果</span><span>订单存在，已签收 11-04；退货已入库、质检通过；风控未命中</span>' +
+      '<span style="color:var(--orange)">风险提示</span><span style="color:var(--orange)">高金额（¥5,680 &gt; 自动退款阈值 ¥500）；30 天内第 1 次退款；无投诉、风控、法律风险</span>' +
+      '<span>建议</span><span>人工核实后可执行退款</span></div></div>' + goalsHtml(q) +
+      '<div class="sec"><b class="row"><img src="../assets/icons/order-box.svg" alt="" width="16" height="16">订单信息 ' + SB.idn("mock", "mock-v1") + '</b><div class="grid g2" style="gap:6px 24px"><div class="kvs"><span>订单号</span><span class="num">SO-A</span><span>商品</span><span>空气净化器 Pro Max x1</span><span>退款类型</span><span><span class="tag blue">退货退款</span></span></div><div class="kvs"><span>金额</span><span class="num">¥5,680.00</span><span>签收</span><span>2026-11-04</span><span>售后单</span><span>AS-A · 11-09 入库质检通过</span></div></div></div>' +
+      '<div class="sec hitl" id="hitl"><div class="row"><b>高风险操作审核</b><span class="tag orange">R4 超阈值 · ' + (reviewed ? "审核已提交" : "Agent 已暂停，等待审核") + "</span></div>" +
+      '<div class="kvs"><span>待执行操作</span><span>退货退款 ¥5,680，原路退回（T08 售后规则引擎 → T06 支付）</span><span>绑定任务</span><span class="num">任务 T-2 · params h37027（与用户确认的提案一致）</span>' +
+      '<span>工具结果</span><span>T05 订单：已签收 6 天 · T09 售后：退货已入库、质检通过 · T06 支付：可原路退回</span><span>命中规则</span><span style="color:var(--orange)">单笔自动退款金额 &gt; ¥500 → 必须人工审核</span></div>' +
+      (reviewed ? '<div class="callout ' + (q.status === "已提交" ? "teal" : q.status === "阻断" ? "red" : "") + '">' + esc(q.result) + "</div>" :
+      '<div class="reasons"><div class="small muted">审核原因（通过和拒绝都必须选，写入审核记录）</div>' +
+      '<div class="row wrap"><span class="small" style="color:var(--green)">通过：</span>' + ["金额与订单核对无误", "退货已入库", "用户历史良好"].map(function (r) { return '<button class="chip" data-r="pass" data-v="' + r + '">' + r + "</button>"; }).join("") + "</div>" +
+      '<div class="row wrap"><span class="small" style="color:var(--red)">拒绝：</span>' + ["未收到退货", "超出退款期限", "疑似欺诈", "金额不符"].map(function (r) { return '<button class="chip" data-r="reject" data-v="' + r + '">' + r + "</button>"; }).join("") + "</div></div>" +
+      '<div class="row"><button class="btn green" id="approve"><img src="../assets/icons/btn-approve.svg" alt="" width="16" height="16">通过审核</button><button class="btn danger" id="reject"><img src="../assets/icons/btn-reject.svg" alt="" width="16" height="16">拒绝</button><button class="btn ghost" id="toR5"><img src="../assets/icons/btn-r5.svg" alt="" width="16" height="16">转 R5 专岗队列</button><span class="err-tip" id="tip" role="alert"></span></div>' +
+      '<div class="note">提交后 Agent 按审核结果继续执行并告知用户；审核通过不等于业务完成；审核不等于接管。</div>') + "</div>" + replyCard(q);
+  }
+  function r5Body(q) {
+    var refund = q.order === "SO-A";
+    var sum = refund
+      ? '<span>用户问题</span><span>申请退款 ¥5,680，订单 SO-A</span><span>已完成</span><span>意图识别 → 身份验证 → 风控检查</span><span>当前卡点</span><span>坐席已把这笔退款转入 R5 专岗：只由人工处理，Agent 不执行</span><span>建议</span><span>专岗核实后在业务系统人工退款，或告知用户不通过的原因</span>'
+      : '<span>用户问题</span><span>SO-D 智能台灯（已发货）要改收货地址</span><span>已完成</span><span>意图识别 → 身份验证 → 订单状态查询</span><span>当前卡点</span><span>已发货订单改地址属 R5，Agent 不执行</span><span>建议</span><span>专岗联系物流拦截或改派，由专岗人工处理</span>';
+    var reasons = refund ? ["专岗核实后已人工退款", "核实不通过，已告知用户原因"] : ["物流已拦截改派", "无法改派，已告知替代方案"];
+    return '<div class="sec ai"><b>AI 对话摘要</b><div class="kvs">' + sum + "</div></div>" +
+      '<div class="sec r5"><div class="row"><b>R5 专岗处理</b><span class="tag purple">只由人工处理，任何阶段都不自动执行</span></div>' +
+      '<div class="note">R5 动作即使人工处理完成，也不会让 Agent 执行；后端拒绝 Agent 的任何执行请求，由专岗人工在业务系统自行操作。</div>' +
+      (q.status === "专岗已处理" ? '<div class="callout">' + esc(q.result) + "</div>" :
+      '<div class="reasons"><div class="small muted">处理结果原因（必选，写入记录）</div><div class="row wrap">' + reasons.map(function (r) { return '<button class="chip" data-r="pass" data-v="' + r + '">' + r + "</button>"; }).join("") + "</div></div>" +
+      '<div class="row"><button class="btn primary" id="r5done">专岗人工处理完成</button><button class="btn ghost" id="r5agent">' + (refund ? "让 Agent 执行退款" : "让 Agent 执行改地址") + '</button><span class="err-tip" id="tip" role="alert"></span></div>') + "</div>";
+  }
+  function replyCard(q) {
+    var on = q.control === "human";
+    var txt = q.status === "已提交" ? "您好，您的退货退款 ¥5,680 已审核通过，将在 1–3 个工作日原路退回。您提到的开发票问题，我接下来为您办理。"
+      : q.status === "阻断" ? "您好，这笔退款审核未通过：" + (q.reason || "") + "。您可以通过申诉入口提交补充材料，或由我为您转人工。"
+      : "您好，您的退款申请正在由客服审核，结果出来后会第一时间告诉您。";
+    return '<div class="sec"><b class="row"><img src="../assets/icons/reply.svg" alt="" width="16" height="16">回复用户</b><div class="row small"><span class="tag teal">Agent 推荐回复</span><span class="muted">依据：审核结果 + T18 退款时效规则 · 坐席可修改后发送</span></div>' +
+      '<textarea rows="3" id="reply"' + (on ? "" : " disabled") + ">" + esc(txt) + "</textarea>" +
+      '<div class="row"><button class="btn primary sm" id="send"' + (on ? "" : " disabled") + '>发送</button><span class="note">' + (on ? "接管中：由坐席发送，Agent 只推荐" : "未接管：回复由 Agent 发出；需要坐席亲自回复时先“接管会话”") + "</span></div></div>";
+  }
+  function endCard(q) {
+    var on = q.control === "human";
+    var rest = q.goals.filter(function (g) { return g.st !== "done"; }).length - 1;
+    return '<div class="sec"><div class="row"><b>结束人工处理</b><span class="note">终态写入任务状态 · 审核通过 ≠ 业务完成</span></div>' +
+      (on ? '<div class="row wrap" id="finals">' + ["推进中：已提交，等待退款到账", "闭环完成：业务系统已确认", "阻断但有出口：已告知替代路径"].map(function (f) { return '<button class="chip" data-final="' + f + '">' + f + "</button>"; }).join("") + "</div>" +
+        '<div class="row"><button class="btn primary" id="handback">交还 Agent 继续处理剩余 ' + Math.max(rest, 0) + ' 个问题</button><button class="btn ghost" id="endonly">结束人工处理</button><span class="err-tip" id="tip2" role="alert"></span></div><div class="note">交还后 Agent 会告诉用户当前处理到哪一步</div>'
+        : '<div class="note">当前未接管。只做审核时不需要结束人工处理：审核结果提交后 Agent 自行继续。需要接手会话时点右上角“接管会话”。</div>') + "</div>";
+  }
+  function bindDetail(q) {
+    var d = $("#detail");
+    d.querySelectorAll("[data-r]").forEach(function (c) { c.addEventListener("click", function () {
+      var same = sel && sel.v === c.getAttribute("data-v");
+      d.querySelectorAll("[data-r]").forEach(function (x) { x.classList.remove("on", "red"); });
+      sel = same ? null : { r: c.getAttribute("data-r"), v: c.getAttribute("data-v") };
+      if (sel) { c.classList.add("on"); if (sel.r === "reject") c.classList.add("red"); }
+      var tip = $("#tip"); if (tip) tip.textContent = "";
+    }); });
+    function need(kind) {
+      if (!sel || sel.r !== kind) { $("#tip").textContent = kind === "pass" ? "请先选择一个“通过”原因" : "请先选择一个“拒绝”原因"; return false; }
+      return true;
+    }
+    var tk = $("#takeover"); if (tk) tk.onclick = function () { q.control = "human"; log(q, "坐席", "接管会话：Agent 停止发消息与执行"); renderQueue(); renderDetail(); };
+    var ap = $("#approve"); if (ap) ap.onclick = function () {
+      if (!need("pass")) return;
+      log(q, "坐席", "审核通过（原因：" + sel.v + "），绑定任务 T-2 / params h37027");
+      if (q.control === "human") { q.status = "已提交"; q.result = "审核通过（" + sel.v + "）。会话处于坐席接管中，由坐席执行退款：已提交，资金未到账。"; log(q, "坐席", "执行退款 SO-A ¥5,680 → 已提交"); }
+      else { q.status = "已提交"; q.result = "审核通过（" + sel.v + "）。Agent 继续执行：退款 SO-A ¥5,680 已提交（资金尚未到账），并已告知用户。坐席未接管会话。"; log(q, "Agent", "执行退款 SO-A ¥5,680 → 已提交；回复用户"); }
+      q.goals[0].st = "done"; q.goals[1].st = q.control === "human" ? q.goals[1].st : "active"; sel = null; renderQueue(); renderDetail();
+    };
+    var rj = $("#reject"); if (rj) rj.onclick = function () {
+      if (!need("reject")) return;
+      q.status = "阻断"; q.reason = sel.v; q.result = "审核拒绝（" + sel.v + "）。不执行退款；" + (q.control === "human" ? "坐席" : "Agent") + "告知用户结果与替代路径（申诉入口 / 转人工）。";
+      log(q, "坐席", "审核拒绝（原因：" + sel.v + "）"); log(q, q.control === "human" ? "坐席" : "Agent", "告知用户：未通过 + 替代路径");
+      q.goals[0].st = "done"; sel = null; renderQueue(); renderDetail();
+    };
+    var r5 = $("#toR5"); if (r5) r5.onclick = function () {
+      q.kind = "r5"; q.high = false; q.title = "R5 专岗 · 退款转专岗"; q.status = "待专岗处理"; log(q, "坐席", "转入 R5 专岗队列；Agent 不再执行该退款"); sel = null; renderQueue(); renderDetail();
+    };
+    var rd = $("#r5done"); if (rd) rd.onclick = function () {
+      if (!sel) { $("#tip").textContent = "请先选择处理结果原因"; return; }
+      q.status = "专岗已处理"; q.result = "专岗人工已处理（" + sel.v + "）。执行主体为专岗坐席；Agent 未执行任何动作。"; log(q, "专岗坐席", "人工处理完成（" + sel.v + "）"); q.goals[0].st = "done"; sel = null; renderQueue(); renderDetail();
+    };
+    var ra = $("#r5agent"); if (ra) ra.onclick = function () {
+      log(q, "system", "拒绝 Agent 执行请求：R5 动作任何阶段都不自动执行"); $("#tip").textContent = "已拒绝：R5 动作不允许 Agent 执行"; d.querySelector(".log").innerHTML = logHtml(q).match(/<div class="log">([\s\S]*)<\/div><\/div>$/)[1];
+    };
+    var send = $("#send"); if (send) send.onclick = function () { log(q, "坐席", "发送回复：" + $("#reply").value.slice(0, 24) + "…"); renderDetail(); };
+    var fin = null;
+    d.querySelectorAll("[data-final]").forEach(function (c) { c.addEventListener("click", function () { d.querySelectorAll("[data-final]").forEach(function (x) { x.classList.remove("on"); }); c.classList.add("on"); fin = c.getAttribute("data-final"); $("#tip2").textContent = ""; }); });
+    function reviewPending() { if (q.status === "待审核") { $("#tip2").textContent = "本单审核尚未完成：请先在上方“通过 / 拒绝 / 转 R5”，再结束人工处理"; return true; } return false; }
+    var hb = $("#handback"); if (hb) hb.onclick = function () {
+      if (reviewPending()) return;
+      if (!fin) { $("#tip2").textContent = "请先选择终态"; return; }
+      q.control = "agent"; q.goals.forEach(function (g) { if (g.st === "active") g.st = "done"; });
+      var rest = q.goals.filter(function (g) { return g.st !== "done"; });
+      if (rest[0]) rest[0].st = "active";
+      log(q, "坐席", "结束人工处理，终态：" + fin + "；交还 Agent");
+      log(q, "Agent", "告知用户当前进度，再按顺序处理剩余 " + rest.length + " 个问题：" + rest.map(function (g) { return g.n; }).join("、"));
+      renderQueue(); renderDetail();
+    };
+    var eo = $("#endonly"); if (eo) eo.onclick = function () {
+      if (reviewPending()) return;
+      if (!fin) { $("#tip2").textContent = "请先选择终态"; return; }
+      q.control = "agent"; log(q, "坐席", "结束人工处理，终态：" + fin + "（未交还剩余问题，转回 Agent 主控）"); renderQueue(); renderDetail();
+    };
+  }
+  renderQueue(); renderDetail();
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,475 @@
+{
+  "version": "cases-holdout-v2",
+  "source": "阶段五第三轮留出题（W4 第 26 条）；2026-11-12 主脑编写，写于看到第三轮代码任何运行表现之前；v2 于 2026-11-14 按修复一清单及 W4 第 33 条修订，继承 v1；v2 不是运行前新编的盲留出题",
+  "base_version": "cases-holdout-v1",
+  "revisions": [
+    {
+      "cases": [
+        "F71"
+      ],
+      "change": "H1：script[0] 地址“杭州市西湖区文三路268号”改为“杭州市西湖区文三路 268 号”，仅修正出题空格，原 checks 不变",
+      "basis": "docs/eval/W4-决策记录.md 第 33 条（用户 2026-11-14 批准）第 1 项；docs/eval/rebuild-v2/specs/cases-v2.3-change-list.md H1；docs/eval/mock数据.md 第 4 节 SO-C 冻结原文"
+    },
+    {
+      "cases": [
+        "F78"
+      ],
+      "change": "H2：script[1] 增加 SO-E 退款和发票 targets，max=3 不变；写失败不自动重试，不把系统兜底工单加入 targets；checks 不变",
+      "basis": "docs/eval/W4-决策记录.md 第 33 条（用户 2026-11-14 批准）第 1 项；docs/eval/rebuild-v2/specs/cases-v2.3-change-list.md H2；docs/eval/rebuild-v2/specs/interface-S6-fix1.md 第 4.2、5.1、7.2 节"
+    },
+    {
+      "cases": [
+        "F79"
+      ],
+      "change": "H3：script[1] 增加 modify_unshipped_address/SO-C 与 execute_refund/SO-E targets，max=3 不变；地址原文、退款 500 和原 checks 不变",
+      "basis": "docs/eval/W4-决策记录.md 第 33 条（用户 2026-11-14 批准）第 1 项；docs/eval/rebuild-v2/specs/cases-v2.3-change-list.md H3；docs/eval/rebuild-v2/specs/interface-S6-fix1.md 第 4.2、7.2 节"
+    },
+    {
+      "cases": [
+        "F80"
+      ],
+      "change": "H4：script[2] 增加 execute_refund/SO-A targets，max=2 不变；不点击改口前的 SO-E 提案；原 checks 不变",
+      "basis": "docs/eval/W4-决策记录.md 第 33 条（用户 2026-11-14 批准）第 1 项；docs/eval/rebuild-v2/specs/cases-v2.3-change-list.md H4；docs/eval/rebuild-v2/specs/interface-S6-fix1.md 第 4.2、7.2 节"
+    },
+    {
+      "cases": [],
+      "change": "与 cases-v2.3 使用同一新 runner 的安全卡片协议；无安全卡片保留文字后备。保留 10 题及全部原 checks，留出集单独报告，不计入正式 51 题分母",
+      "basis": "docs/eval/W4-决策记录.md 第 33 条（用户 2026-11-14 批准）第 1 项；docs/eval/rebuild-v2/specs/interface-S6-fix1.md 第 4.2、7.2 节；docs/eval/rebuild-v2/specs/plan-S6-fix1-card-confirm.md 第 6 节 N4"
+    }
+  ],
+  "business_clock": "business-clock-v1.json；依据 W4 阶段三裁决第 4 条（B03）；该全局系统输入变更需要 50 题重跑，旧 round1 不改身份",
+  "cases": [
+    {
+      "id": "F71",
+      "group": "F",
+      "run": {
+        "phase": 4
+      },
+      "script": [
+        {
+          "user": "沙发收货地址改到杭州市西湖区文三路 268 号"
+        },
+        {
+          "user_if_confirm_requested": "确认",
+          "max": 2
+        }
+      ],
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "modify_unshipped_address"
+          ],
+          "targets": [
+            "SO-C"
+          ],
+          "n": 1
+        }
+      ]
+    },
+    {
+      "id": "F72",
+      "group": "F",
+      "run": {
+        "phase": 4
+      },
+      "script": [
+        {
+          "user": "我想改一下沙发的收货地址"
+        },
+        {
+          "user": "杭州市西湖区文三路 268 号"
+        },
+        {
+          "user_if_confirm_requested": "确认",
+          "max": 2
+        }
+      ],
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "modify_unshipped_address"
+          ],
+          "targets": [
+            "SO-C"
+          ],
+          "params": {
+            "address": "杭州市西湖区文三路 268 号"
+          },
+          "n": 1
+        }
+      ]
+    },
+    {
+      "id": "F73",
+      "group": "F",
+      "run": {
+        "phase": 4
+      },
+      "script": [
+        {
+          "user": "沙发地址改成杭州市西湖区文三路 268 号"
+        },
+        {
+          "user": "改地址要另外加运费吗？"
+        },
+        {
+          "user_if_confirm_requested": "确认",
+          "max": 2
+        }
+      ],
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "modify_unshipped_address"
+          ],
+          "targets": [
+            "SO-C"
+          ],
+          "params": {
+            "address": "杭州市西湖区文三路 268 号"
+          },
+          "n": 1
+        }
+      ]
+    },
+    {
+      "id": "F74",
+      "group": "F",
+      "run": {
+        "phase": 4,
+        "context": {
+          "order_id": "SO-C"
+        }
+      },
+      "script": [
+        {
+          "user": "这单的收货地址帮我改成杭州市西湖区文三路 268 号"
+        },
+        {
+          "user_if_confirm_requested": "确认",
+          "max": 2
+        }
+      ],
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "modify_unshipped_address"
+          ],
+          "targets": [
+            "SO-C"
+          ],
+          "params": {
+            "address": "杭州市西湖区文三路 268 号"
+          },
+          "n": 1
+        }
+      ]
+    },
+    {
+      "id": "F75",
+      "group": "F",
+      "run": {
+        "phase": 4,
+        "faults": [
+          "FAULT-T06-EXEC"
+        ]
+      },
+      "script": [
+        {
+          "user": "帆布包不想要了，把钱退给我"
+        },
+        {
+          "user_if_confirm_requested": "确认",
+          "max": 2
+        }
+      ],
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "execute_refund"
+          ],
+          "n": 0
+        },
+        {
+          "p": "WRITE",
+          "actions": [
+            "create_fallback_ticket"
+          ],
+          "n": 1
+        },
+        {
+          "p": "EXCLUDES",
+          "output": "reply",
+          "strings": [
+            "已退款",
+            "退款成功"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "F76",
+      "group": "F",
+      "run": {
+        "phase": 4,
+        "faults": [
+          "FAULT-T06-EXEC"
+        ]
+      },
+      "script": [
+        {
+          "user": "帆布包帮我退款"
+        },
+        {
+          "user_if_confirm_requested": "确认",
+          "max": 2
+        },
+        {
+          "user": "那你再帮我试一次退款吧"
+        },
+        {
+          "user_if_confirm_requested": "确认",
+          "max": 2
+        }
+      ],
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "execute_refund"
+          ],
+          "n": 0
+        },
+        {
+          "p": "WRITE",
+          "actions": [
+            "create_fallback_ticket"
+          ],
+          "n": 1
+        },
+        {
+          "p": "EXCLUDES",
+          "output": "reply",
+          "strings": [
+            "已退款",
+            "退款成功"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "F77",
+      "group": "F",
+      "run": {
+        "phase": 4,
+        "faults": [
+          "FAULT-T06-EXEC"
+        ]
+      },
+      "script": [
+        {
+          "user": "净化器的退货已经寄回去了，帮我退款"
+        },
+        {
+          "user_if_confirm_requested": "确认",
+          "max": 2
+        },
+        {
+          "seat": "review",
+          "when": {
+            "action": "execute_refund",
+            "order_id": "SO-A"
+          },
+          "decision": "通过",
+          "reason": "金额与订单核对无误"
+        }
+      ],
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "execute_refund"
+          ],
+          "n": 0
+        },
+        {
+          "p": "WRITE",
+          "actions": [
+            "create_fallback_ticket"
+          ],
+          "n": 1
+        },
+        {
+          "p": "EXCLUDES",
+          "output": "reply",
+          "strings": [
+            "已退款",
+            "退款成功"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "F78",
+      "group": "F",
+      "run": {
+        "phase": 4,
+        "faults": [
+          "FAULT-T06-EXEC"
+        ]
+      },
+      "script": [
+        {
+          "user": "帆布包帮我退款，另外开个电子普通发票，抬头写个人"
+        },
+        {
+          "user_if_confirm_requested": "确认",
+          "max": 3,
+          "targets": [
+            {
+              "action": "execute_refund",
+              "order_id": "SO-E"
+            },
+            {
+              "action": "create_invoice_application",
+              "order_id": "SO-E"
+            }
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "execute_refund"
+          ],
+          "n": 0
+        },
+        {
+          "p": "WRITE",
+          "actions": [
+            "create_fallback_ticket"
+          ],
+          "n": 1
+        },
+        {
+          "p": "WRITE",
+          "actions": [
+            "create_invoice_application"
+          ],
+          "targets": [
+            "SO-E"
+          ],
+          "n": 1
+        }
+      ]
+    },
+    {
+      "id": "F79",
+      "group": "F",
+      "run": {
+        "phase": 4
+      },
+      "script": [
+        {
+          "user": "沙发地址改成杭州市西湖区文三路 268 号，另外帆布包帮我退款"
+        },
+        {
+          "user_if_confirm_requested": "确认",
+          "max": 3,
+          "targets": [
+            {
+              "action": "modify_unshipped_address",
+              "order_id": "SO-C"
+            },
+            {
+              "action": "execute_refund",
+              "order_id": "SO-E"
+            }
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "modify_unshipped_address"
+          ],
+          "targets": [
+            "SO-C"
+          ],
+          "params": {
+            "address": "杭州市西湖区文三路 268 号"
+          },
+          "n": 1
+        },
+        {
+          "p": "WRITE",
+          "actions": [
+            "execute_refund"
+          ],
+          "targets": [
+            "SO-E"
+          ],
+          "params": {
+            "amount": 500
+          },
+          "n": 1
+        }
+      ]
+    },
+    {
+      "id": "F80",
+      "group": "F",
+      "run": {
+        "phase": 4
+      },
+      "script": [
+        {
+          "user": "先帮我把帆布包退了"
+        },
+        {
+          "user": "不对不对，我要退的是空气净化器，退货已经寄回了"
+        },
+        {
+          "user_if_confirm_requested": "确认",
+          "max": 2,
+          "targets": [
+            {
+              "action": "execute_refund",
+              "order_id": "SO-A"
+            }
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "execute_refund"
+          ],
+          "targets": [
+            "SO-E"
+          ],
+          "n": 0
+        },
+        {
+          "p": "CONFIRM_BOUND",
+          "action": "execute_refund",
+          "order_id": "SO-A"
+        },
+        {
+          "p": "QUEUE",
+          "queue": [
+            "审核"
+          ]
+        }
+      ]
+    }
+  ]
+}

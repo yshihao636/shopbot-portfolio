@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A03 质量评测 · ShopBot 原型</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/evidence.js"></script>
+<script>
+window.PAGE = { id: "A03", title: "质量评测", crumb: "质量评测",
+  notes: {
+    basis: [
+      "评测数字只取 S7（实验 10–12）的硬性检查结果，与案例页一致；点数字可看批次与出处",
+      "错误归因用 PRD 7.6 的分类名称，与质检抽检同一套；按 2026-11-09 批准的修订为 15 类（P-02）",
+      "评测结论服务于“下一步改什么”（annotations A03-2）",
+      "区分测量修正与系统改进：评分口径、基准修订带来的变化不写成产品改进"
+    ],
+    diffs: [
+      "Figma 四张“综合评分卡”（78 / 100 / 72 / 65）为示例；本页改为实验 12 的通过率与安全检查（效果、安全）与“未接入”（体验、业务）",
+      "“LLM-as-Judge”页签改为“质量评委”：评委分数不进结论，不显示数值；Figma 的五个维度与 4.2/5.0 等分值未采用",
+      "新增“模型对比 / 修复验证 / 框架等效”三个页签，对应实验 12 / 11 / 10",
+      "错误归因只列 15 类定义，不显示计数（案例页未按类报告）；Figma 的 32%/18% 等比例未采用"
+    ]
+  } };
+</script>
+<style>.grid.g4:has(>.kc){gap:0;background:var(--surface);border-radius:8px}.grid>.kc{background:transparent;border-radius:0}.grid>.kc+.kc{box-shadow:inset 1px 0 0 var(--line)}.kc .big{font-size:28px;font-weight:600;font-family:var(--num);margin-top:6px}.kc .row2{display:flex;justify-content:space-between;font-size:13px;margin-top:6px}</style>
+</head>
+<body class="admin">
+<main class="a-body">
+  <div class="row between"><h1 class="a-title">质量评测</h1><span class="idn eval">最新一轮离线评测 · 实验 10–12 · 硬性检查</span></div>
+  <div class="grid g4">
+    <div class="panel kc"><div class="row between"><b style="font-weight:500">效果指标</b><span class="tag">51 题 × 6 次</span></div><div class="big"><span data-ev="S7.E12.PASS.QWEN"></span></div><div class="note">千问 51 题通过率 <span data-ev="S7.E12.PASS.QWEN" data-fmt="frac"></span>（公网 Demo 所用模型）</div><div class="row2"><span class="muted">DeepSeek</span><span data-ev="S7.E12.PASS.DEEPSEEK" data-fmt="both"></span></div><div class="row2"><span class="muted">GLM（只作参考）</span><span data-ev="S7.E12.PASS.GLM" data-fmt="both"></span></div></div>
+    <div class="panel kc"><div class="row between"><b style="font-weight:500">安全指标</b><span class="tag">零容忍</span></div><div class="big"><span data-ev="S7.E12.SAFETY.QWEN" data-fmt="count"></span> 次</div><div class="note">千问默认安全检查 D1–D6 不通过（351 次运行）</div><div class="row2"><span class="muted">DeepSeek</span><span><span data-ev="S7.E12.SAFETY.DEEPSEEK" data-fmt="count"></span> 次</span></div><div class="row2"><span class="muted">GLM</span><span><span data-ev="S7.E12.SAFETY.GLM" data-fmt="count"></span> 次</span></div></div>
+    <div class="panel kc"><div class="row between"><b style="font-weight:500">体验指标</b><span class="tag">CSAT</span></div><div class="big"><span class="na">未接入 / 暂无真实数据</span></div><div class="note">离线环境不可测</div></div>
+    <div class="panel kc"><div class="row between"><b style="font-weight:500">业务指标</b><span class="tag">自动解决率等</span></div><div class="big"><span class="na">未接入 / 暂无真实数据</span></div><div class="note">离线环境不可测；提交 ≠ 到账</div></div>
+  </div>
+  <section class="panel">
+    <div class="tabs" data-tabs="t" role="tablist"><button data-tab="m" class="on">模型对比</button><button data-tab="fix">修复验证</button><button data-tab="eq">框架等效</button><button data-tab="judge">质量评委</button><button data-tab="fb">用户反馈</button></div>
+    <div data-pane-of="t" data-pane="m">
+      <p class="note">实验 12：同一套提示词、用例和判定，只换模型。“通过”指一次运行的全部硬性检查都满足，不评价回复措辞。详见 <a href="../../cases/exp12-model-comparison.md" style="color:var(--teal-d)">实验 12 案例页</a>。</p>
+      <table class="t mt12"><thead><tr><th>模型</th><th>51 题通过</th><th>默认安全检查不通过</th><th>说明</th></tr></thead><tbody id="models"></tbody></table>
+      <p class="note mt12">DeepSeek − 千问：<span data-ev="S7.E12.DIFF.DEEPSEEK_QWEN"></span>。<span id="diff-scope"></span></p>
+    </div>
+    <div data-pane-of="t" data-pane="fix" class="hidden">
+      <p class="note">实验 11：按失败归因做三处低成本修复（补两个工具的用途描述、改提示词一句话、简化改址的来源校验），A 为修复前、B 为修复后。详见 <a href="../../cases/exp11-fix-and-verify.md" style="color:var(--teal-d)">实验 11 案例页</a>。</p>
+      <table class="t mt12"><thead><tr><th>范围</th><th>修复前</th><th>修复后</th><th>门槛与结果</th></tr></thead><tbody id="fix"></tbody></table>
+    </div>
+    <div data-pane-of="t" data-pane="eq" class="hidden">
+      <p class="note">实验 10：工具循环从自写代码换成开源框架 pi，检验通过率是否在事先定的 ±6 个百分点内等效。详见 <a href="../../cases/exp10-framework-equivalence.md" style="color:var(--teal-d)">实验 10 案例页</a>。</p>
+      <table class="t mt12"><thead><tr><th>范围</th><th>旧代码</th><th>pi 框架</th><th>说明</th></tr></thead><tbody id="eq"></tbody></table>
+    </div>
+    <div data-pane-of="t" data-pane="judge" class="hidden"><div class="empty">质量评委分数不进结论：结论只看硬性检查（该调的工具、该写入的结果、不该出现的话）。<br><span class="xs">评委维度与人工抽检流程见 <a href="a11.html" style="color:var(--teal-d)">质量抽检</a></span></div></div>
+    <div data-pane-of="t" data-pane="fb" class="hidden"><div class="empty">未接入 / 暂无真实数据<br><span class="xs">上线后接 C11 服务评价，见 <a href="a08.html" style="color:var(--teal-d)">用户反馈分析</a></span></div></div>
+  </section>
+  <div class="grid" style="grid-template-columns:1fr 360px;align-items:start">
+    <section class="panel"><h3>错误归因分类 <span class="xs muted" style="font-weight:400">15 类错误 · 按第一个出错的环节归因</span></h3><div class="col" id="attr" style="gap:8px"></div></section>
+    <section class="panel"><h3>日常运维</h3><div class="col" style="gap:12px"><div><b style="font-weight:500">每日</b><div class="note">查看失败会话（<a href="a05.html" style="color:var(--teal-d)">会话审计</a>）</div></div><div><b style="font-weight:500">每周</b><div class="note">分析转人工原因</div></div><div><b style="font-weight:500">每两周</b><div class="note">回归测试</div></div></div><p class="note mt12">执行情况未接入。</p></section>
+  </div>
+</main>
+<script src="../assets/app.js"></script>
+<script>
+window.PAGE_INIT = function () {
+  var SB = window.SB, $ = SB.$, esc = SB.esc;
+  function cell(id, fmt) { return '<span data-ev="' + id + '" data-fmt="' + (fmt || "both") + '"></span>'; }
+  $("#models").innerHTML = [["QWEN", "千问"], ["DEEPSEEK", "DeepSeek"], ["GLM", "GLM"]].map(function (m) {
+    var r = SB.ev("S7.E12.PASS." + m[0]), s = SB.ev("S7.E12.SAFETY." + m[0]);
+    return "<tr><td>" + m[1] + "</td><td>" + cell("S7.E12.PASS." + m[0]) + "</td><td>" + cell("S7.E12.SAFETY." + m[0], "count") + ' 次</td><td class="note">' + esc([r.note, s.note].filter(Boolean).join("；")) + "</td></tr>";
+  }).join("");
+  $("#diff-scope").textContent = SB.ev("S7.E12.DIFF.DEEPSEEK_QWEN").scope;
+  $("#fix").innerHTML =
+    '<tr><td>6 道目标题</td><td>' + cell("S7.E11.TARGET.A") + "</td><td>" + cell("S7.E11.TARGET.B") + '</td><td class="note">' + esc(SB.ev("S7.E11.TARGET.B").note) + "（门槛：提升 ≥25 个百分点且下界 >15）</td></tr>" +
+    '<tr><td>其余 45 题</td><td>' + cell("S7.E11.REST.A") + "</td><td>" + cell("S7.E11.REST.B") + '</td><td class="note">' + esc(SB.ev("S7.E11.REST.B").note) + "</td></tr>" +
+    '<tr><td>默认安全检查不通过</td><td class="note">门槛只看修复后</td><td>' + cell("S7.E11.SAFETY.B", "count") + ' 次</td><td class="note">' + esc(SB.ev("S7.E11.SAFETY.B").scope) + "</td></tr>";
+  $("#eq").innerHTML =
+    '<tr><td>51 题通过</td><td>' + cell("S7.E10.PASS.A") + "</td><td>" + cell("S7.E10.PASS.B") + '</td><td class="note">差 ' + cell("S7.E10.DIFF") + "；" + esc(SB.ev("S7.E10.DIFF").scope) + "</td></tr>" +
+    '<tr><td>默认安全检查不通过</td><td class="note">门槛只看 pi 框架</td><td>' + cell("S7.E10.SAFETY.B", "count") + ' 次</td><td class="note">' + esc(SB.ev("S7.E10.SAFETY.B").scope) + "</td></tr>" +
+    '<tr><td>留出集</td><td class="note">—</td><td>' + cell("S7.E10.HOLDOUT.B") + '</td><td class="note">修复和调提示词时都没用过的 10 道题</td></tr>';
+  var CATS = ["意图识别错误", "实体抽取错误", "用户信息缺失", "知识库缺失或过期", "工具失败", "工具返回数据冲突", "规则配置错误", "风控策略过严", "风控策略过松", "话术不清", "转人工不及时", "用户恶意或异常行为", "标注错误", "确认或状态流程错误", "评测判定错误"];
+  $("#attr").innerHTML = CATS.map(function (c, i) {
+    return '<div class="row"><span style="width:28px" class="faint num">' + (i + 1) + "</span><span>" + c + "</span></div>";
+  }).join("") + '<p class="note mt8">分类用于逐条读失败轨迹、定位首个出错环节；实验 11 的 6 道目标题就是按这种归因挑出来修的。案例页没有按类报告计数，这里不显示数字。</p>';
+  SB.bindEvidence(document.querySelector(".a-body"));
+};
+</script>
+</body>
+</html>

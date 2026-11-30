@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C08 发票开具 · ShopBot 原型</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script>
+window.PAGE = { id: "C08", title: "发票开具",
+  notes: {
+    basis: [
+      "先选订单，再填发票信息；抬头和邮箱脱敏显示（annotations C08-1，PRD 5.8）",
+      "创建发票申请是 R2：用户确认后提交，进度显示到“开具完成”（C08-2）",
+      "已开具且已认证抵扣的专票，Agent 不能修改，只能转专岗（PRD 5.5 第 11 条，R5）"
+    ],
+    diffs: [
+      "订单按 mock-v1：SO-E 帆布包 ¥500（未开发票，可开电子普通发票）、SO-I 27 寸显示器 ¥1,899（已开专票且已认证抵扣）；Figma 为沙发 ¥4,299、净化器 ¥2,899、耳机 ¥1,599 三单",
+      "邮箱按 mock-v1 脱敏为 z***@example.com（Figma 为 zhang***@163.com）；抬头为“张*”",
+      "选择 SO-I 时走 R5 转专岗分支，Figma 未画此分支",
+      "申请编号与“3 个工作日内”预计时间为前端模拟，T18 发票规则只规定 90 天内可申请"
+    ]
+  } };
+</script>
+</head>
+<body class="client">
+<div class="phone"><main class="c-body" id="s"></main></div>
+<script src="../assets/app.js"></script>
+<script>
+window.PAGE_INIT = function () {
+  var SB = window.SB, s = SB.$("#s");
+  SB.add(s, SB.user("我需要开一张发票", "13:39"));
+  SB.add(s, SB.bot('好的，请问需要为哪个订单开具发票？<div class="card white mt8" id="list">' +
+    '<div class="row between"><div><div class="faint num">SO-E</div><div style="font-size:14px">帆布包</div><div class="amount">¥500.00</div></div><button class="btn primary sm" data-o="E">选择</button></div><div class="sep"></div>' +
+    '<div class="row between"><div><div class="faint num">SO-I</div><div style="font-size:14px">27 寸显示器 <span class="tag">已开专票</span></div><div class="amount">¥1,899.00</div></div><button class="btn ghost sm" data-o="I">换开</button></div>' +
+    "<div>" + SB.idn("mock", "mock-v1") + "</div></div>", "13:40"));
+  var picked = false;
+  s.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-o]"); if (!b || picked) return; picked = true;
+    SB.$$("#list button").forEach(function (x) { x.disabled = true; });
+    if (b.getAttribute("data-o") === "I") {
+      SB.add(s, SB.user("显示器那张专票抬头开错了，帮我改一下", "13:41"));
+      SB.add(s, SB.bot('SO-I 的增值税专用发票已开具且已认证抵扣，受税务限制，<b>我不能修改</b>。已为您转入发票专岗处理，并附上订单和对话摘要。 ' + SB.stamp("转专岗") +
+        '<div class="faint mt4">规则：已开具且已认证抵扣的增值税专用发票不能由客服修改，需转专岗处理（T18 发票 v1.0）</div>', "13:41"));
+      return;
+    }
+    SB.add(s, SB.user("帆布包那单，开电子发票", "13:41"));
+    SB.add(s, SB.bot('请确认以下发票信息：<div class="card white mt8" id="inv"><div class="row between"><b>发票申请</b><span id="st">' + SB.stamp("待确认") + "</span></div>" +
+      '<div class="kv"><span>发票类型</span><span class="tag teal">电子普通发票</span></div>' +
+      '<div class="seg" data-tabs="ht" style="width:100%"><button data-tab="p" class="on" style="flex:1">个人</button><button data-tab="c" style="flex:1">企业</button></div>' +
+      '<div data-pane-of="ht" data-pane="p"><div class="kv"><span>发票抬头</span><span>张*</span></div><div class="kv"><span>税号</span><span class="faint">个人发票无需填写</span></div></div>' +
+      '<div data-pane-of="ht" data-pane="c" class="hidden"><div class="kv"><span>发票抬头</span><span class="faint">请输入企业名称</span></div><div class="kv"><span>税号</span><span class="faint">请输入税号</span></div></div>' +
+      '<div class="kv"><span>接收邮箱</span><span>z***@example.com</span></div><div class="kv"><span>开票金额</span><span class="num" style="font-weight:700;font-size:16px">¥500.00</span></div>' +
+      '<div class="faint">ⓘ 签收后 90 天内可申请或换开发票（T18 发票 v1.0）</div>' +
+      '<div class="actions" id="act"><button class="btn primary" id="ok">确认开票</button><button class="btn ghost" id="no">取消</button></div>' +
+      "<div>" + SB.idn("sim", "模拟状态") + "</div></div>", "13:41"));
+    var done = false;
+    SB.$("#ok").onclick = function () {
+      if (done) return; done = true; SB.$("#act").remove(); SB.$("#st").innerHTML = SB.stamp("已提交");
+      SB.add(s, SB.user("确认开票", "13:42"));
+      SB.add(s, SB.bot('<div class="card" style="text-align:center"><b style="font-size:14px">✓ 发票申请已提交</b><div class="kv"><span>申请编号</span><span class="num">INV-模拟-0001</span></div><div class="kv"><span>开票金额</span><span>¥500.00</span></div><div class="kv"><span>发票类型</span><span>电子普通发票</span></div>' +
+        '<div class="steps"><div class="st done"><i>✓</i>申请提交</div><div class="ln done"></div><div class="st cur"><i></i>税务审核</div><div class="ln"></div><div class="st"><i></i>开具完成</div></div></div><div class="mt8">开具完成后会发送到您的邮箱。</div>', "13:42"));
+    };
+    SB.$("#no").onclick = function () {
+      if (done) return; done = true; SB.$("#act").remove(); SB.$("#st").innerHTML = SB.stamp("已取消"); SB.$("#inv").classList.add("void");
+      SB.add(s, SB.bot("好的，本次开票申请已取消，不会提交。", "13:42"));
+    };
+  });
+};
+</script>
+</body>
+</html>

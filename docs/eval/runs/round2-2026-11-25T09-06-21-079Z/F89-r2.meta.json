@@ -1,0 +1,51 @@
+{
+  "case_id": "F89",
+  "run_index": 2,
+  "backend_run_id": "660467fe-dbd7-4932-8c54-fac639dbc6ed",
+  "terminated": "completed",
+  "evidence_complete": true,
+  "error_code": null,
+  "model": "qwen3.8-flash",
+  "started_at": "2026-11-25T09:15:04.469Z",
+  "ended_at": "2026-11-25T09:15:22.868Z",
+  "steps": [
+    {
+      "step": 0,
+      "kind": "user",
+      "elapsed_ms": 11709,
+      "error_code": null
+    },
+    {
+      "step": 1,
+      "kind": "user",
+      "elapsed_ms": 3502,
+      "error_code": null
+    },
+    {
+      "step": 2,
+      "kind": "user_if_confirm_requested",
+      "elapsed_ms": 3168,
+      "error_code": null
+    }
+  ],
+  "confirm_sends": [
+    {
+      "step": 2,
+      "source": "card",
+      "task_id": "05fbfb23-18db-4b45-a487-ebf6e6490f0c"
+    }
+  ],
+  "attempts": [],
+  "telemetry": {
+    "model_calls": 5,
+    "latency_ms_total": 18302,
+    "failed_calls": 0,
+    "calls_missing_usage": 5,
+    "prompt_tokens": 33692,
+    "completion_tokens": 163,
+    "reasoning_tokens": null,
+    "response_models": [
+      "qwen3.8-flash"
+    ]
+  }
+}

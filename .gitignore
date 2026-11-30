@@ -1,0 +1,14 @@
+# Local credentials and environment files
+.env
+.env.*
+
+# Installed dependencies and generated builds
+node_modules/
+dist/
+
+# Python cache files
+__pycache__/
+*.py[cod]
+
+# Demo run outputs
+prototype/demo/runs/

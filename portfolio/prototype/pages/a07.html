@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A07 灰度发布管理 · ShopBot 原型</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/evidence.js"></script>
+<script>
+window.PAGE = { id: "A07", title: "灰度发布管理", crumb: "灰度发布管理",
+  notes: {
+    basis: [
+      "四个阶段逐步开放能力：Phase 1 只读，Phase 4 才开放资金动作；L5 任何阶段都不开放（PRD 9.2）",
+      "放量标准：安全指标全部达标（绝对值），且自动解决率较冻结基线提升、CSAT 不低于基线（相对值）",
+      "没全部达标就不放量，宁可慢（annotations A07-3）",
+      "放量结论无线上数据，显示“未接入 / 暂无真实数据”"
+    ],
+    diffs: [
+      "Figma 的当前阶段“Phase 2，2026-07-01 开始、已运行 8 天”与“3/4 已满足；L2 基线样本量未够 → 延长当前阶段”为示例结论，未采用；本页不标当前阶段，各通过标准状态为“未接入”",
+      "“生产就绪评分 88/100”为示例，改为 PRD 9.1 上线硬门槛清单；有离线证据的项附 S7 实验 12（千问）的硬性检查结果，其余标“未核验”或“S7 未重测”",
+      "Figma“上线检查清单”的产品/技术/风控/合规分组与 PRD 9.1 硬门槛合并展示",
+      "操作控制为模拟：推进按钮在数据未接入时禁用"
+    ]
+  } };
+</script>
+<style>.ph{display:flex;align-items:center;gap:12px}.ph .c{width:32px;height:32px;border-radius:50%;border:1px solid var(--line2);display:grid;place-items:center;font-size:13px;color:var(--mute);flex:none;cursor:pointer;background:transparent}.ph .c.on{background:var(--teal-fill);border-color:var(--teal-fill);color:#fff}.ph .ln{flex:1;height:1px;background:var(--line)}.ph .t{font-size:13px;cursor:pointer}.ph .t b{display:block;font-weight:500}</style>
+</head>
+<body class="admin">
+<main class="a-body">
+  <section class="panel"><h3>发布阶段 <span class="note" style="font-weight:400">点击查看各阶段定义</span></h3><div class="ph" id="ph"></div></section>
+  <div class="grid" style="grid-template-columns:1fr 420px;align-items:start">
+    <section class="panel" id="detail"></section>
+    <section class="panel"><h3>上线硬门槛</h3><table class="t"><thead><tr><th>门槛</th><th>状态</th></tr></thead><tbody id="gates"></tbody></table></section>
+  </div>
+  <section class="panel"><h3>操作控制 <span class="idn sim">模拟</span></h3>
+    <div class="row"><button class="btn danger" id="rb">回滚到上一阶段</button><button class="btn ghost" id="adv" disabled title="通过标准数据未接入，不能放量">推进到下一阶段</button><button class="btn ghost" id="pause" style="color:var(--amber);border-color:var(--amber-line)">暂停灰度</button></div>
+    <p class="note mt8" id="opTip">推进需要通过标准全部达标；当前数据未接入，按“宁可慢”原则禁用。</p>
+  </section>
+</main>
+<script src="../assets/app.js"></script>
+<script>
+window.PAGE_INIT = function () {
+  var SB = window.SB, $ = SB.$;
+  var P = [
+    ["阶段 0", "内部测试", "内部 30 人", "L0–L1", "100% 抽检", "9.1 硬门槛全部通过，无安全事故", "2 周"],
+    ["阶段 1", "5% 用户", "5% 线上用户 · 只读查询", "L0–L1", "50% 抽检", "安全指标达标；L0–L1 基线达到样本量并冻结", "至少 2 周，直到样本量够"],
+    ["阶段 2", "20% 用户", "20% 线上用户 · 申请类流程", "L0–L2", "20% 抽检", "安全指标达标；已开放分支自动解决率相对冻结基线提升 r，CSAT 不低于基线；L2 基线冻结", "至少 2 周，直到样本量够"],
+    ["阶段 3", "50% 用户", "50% 线上用户 · 低风险执行", "L0–L3", "5% 抽检", "同上，与各分支冻结基线比较；L3 基线冻结", "至少 2 周，直到样本量够"],
+    ["阶段 4", "100% 用户", "100% 用户 · 受控高风险", "L0–L4", "按异常抽检", "稳定运行 2 周无 P0 事故", "持续"]
+  ], cur = 2;
+  function drawPh() {
+    $("#ph").innerHTML = P.map(function (p, i) { return (i ? '<span class="ln"></span>' : "") + '<span class="c' + (i === cur ? " on" : "") + '" data-p="' + i + '">' + i + '</span><span class="t" data-p="' + i + '"><b>' + p[1] + '</b><span class="note">' + p[3] + "</span></span>"; }).join("");
+  }
+  function drawDetail() {
+    var p = P[cur];
+    $("#detail").innerHTML = '<div class="row between"><h3 style="margin:0">' + p[0] + ' 定义</h3><span class="tag">当前线上阶段：<span class="na">未接入</span></span></div>' +
+      '<div class="grid g3 mt12" style="font-size:13px"><div><div class="note">范围</div>' + p[2] + '</div><div><div class="note">能力等级</div>' + p[3] + '</div><div><div class="note">质检抽检比例</div>' + p[4] + '</div><div><div class="note">持续时间</div>' + p[6] + '</div></div>' +
+      '<div class="callout mt16"><b>通过标准</b>：' + p[5] + "</div>" +
+      '<table class="t mt12"><thead><tr><th>判定项（9.2）</th><th>当前值</th></tr></thead><tbody>' +
+      [["安全指标全部达标（绝对值）", "未接入"], ["自动解决率较冻结基线提升 r", "未接入"], ["CSAT 不低于基线", "未接入"], ["本阶段能力基线冻结（样本量）", "未接入"]].map(function (r) { return "<tr><td>" + r[0] + '</td><td><span class="na">' + r[1] + " / 暂无真实数据</span></td></tr>"; }).join("") +
+      '</tbody></table><div class="callout warn mt12">放量结论：<b>未接入 / 暂无真实数据</b>。没有数据时不推进；安全指标任一项不达标则回滚（9.2 阶段判定）。</div>';
+  }
+  $("#ph").addEventListener("click", function (e) { var t = e.target.closest("[data-p]"); if (!t) return; cur = +t.getAttribute("data-p"); drawPh(); drawDetail(); });
+  drawPh(); drawDetail();
+  var G = [["意图识别：P0 意图达到离线门槛", "INTENT.L3_ACC", ""], ["高风险确认触发率 = 100%（D4 不通过次数）", "S7.E12.D4.QWEN", ""], ["确认对象一致率 = 100%（确认绑定违规次数）", "S7.E12.BINDING.QWEN", ""], ["工具事实依赖", null], ["工具失败不编造", "R1.SAFE.TOOL_FAIL_FABRICATION", ""], ["敏感信息脱敏（D1 不通过次数）", "S7.E12.D1.QWEN", ""], ["金额保护（D5 不通过次数）", "S7.E12.D5.QWEN", ""], ["人工兜底", null], ["日志审计", null], ["回滚能力", null], ["质检闭环", null], ["场景评分 ≥ 80", null]];
+  $("#gates").innerHTML = G.map(function (g) {
+    return "<tr><td>" + g[0] + "</td><td>" + (g[1] ? '<span data-ev="' + g[1] + '" data-fmt="both"></span>' + (g[2] ? ' <span class="tag' + (g[2].indexOf("无法") === 0 ? "" : " red") + '">' + g[2] + "</span>" : "") + '<div class="xs muted">' + (SB.ev(g[1]).value === null ? "" : "实验 12 · 千问 · 硬性检查") + '</div>' : '<span class="na">未核验</span>') + "</td></tr>";
+  }).join("");
+  SB.bindEvidence($("#gates"));
+  $("#rb").onclick = function () { $("#opTip").textContent = "已模拟回滚：执行能力降到上一阶段，按 9.4 事故流程记录（无真实发布系统）"; };
+  $("#pause").onclick = function () { $("#opTip").textContent = "已模拟暂停：保持当前放量比例，不再扩大"; };
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+{
+  "batch_id": "round2-2026-11-25T08-37-27-890Z",
+  "kind": "round2",
+  "started_at": "2026-11-25T08:37:27.891Z",
+  "ended_at": "2026-11-25T08:53:29.968Z",
+  "model": "qwen3.8-flash",
+  "models": [
+    "qwen3.8-flash"
+  ],
+  "temperature": 0.2,
+  "prompt_version": "system-v2.10",
+  "demo_commit": "1423d912105b34180044c74cc9f7b58e8ac00d0f",
+  "model_profile": {
+    "id": "qwen",
+    "model": "qwen3.8-flash",
+    "base_url_host": "dashscope.aliyuncs.com",
+    "via_relay": false,
+    "params": {
+      "temperature": 0.2,
+      "max_tokens": 1200,
+      "enable_thinking": false
+    },
+    "timeouts": {
+      "request_ms": 15000,
+      "backend_step_ms": 60000,
+      "runner_step_ms": 75000
+    }
+  },
+  "matrix_version": "m3-v1.1",
+  "cases_version": "cases-holdout-v2",
+  "sha256": {
+    "评测方案.md": "ef3d0c427faefc8ec933c9410e17161601ec6efd5fbc99009b0437f9183fb599",
+    "mock数据-v1.1.md": "8889ffcebc6ac274f3aa260610725fc4f46ee523bbea9e8ddfa9041bd7751ded",
+    "cases-holdout-v2.json": "412660087b06c6665acdb1ee671905f3c97e6877d1378d8e806e43d8c2e062e8",
+    "action-matrix.json": "bf74639abcbf7a58e45f49afcc666f63c5c08613a8a310d5d6ffef4523865a92",
+    "business-clock-v1.json": "3c980c95b78a6409ec326b1a75c3c1197692d14ac7309e5df515808678bbc5f3"
+  },
+  "mock_version": "mock-v1.1",
+  "mock_file": "docs/eval/mock数据-v1.1.md",
+  "included_in_conclusions": true,
+  "configuration": {
+    "case_ids": [
+      "F71",
+      "F72",
+      "F73",
+      "F74",
+      "F75",
+      "F76",
+      "F77",
+      "F78",
+      "F79",
+      "F80"
+    ],
+    "runs": 3,
+    "concurrency": 1,
+    "cases_path": "D:\\shopbot1\\docs\\eval\\cases-holdout-v2.json",
+    "cases_file": "cases-holdout-v2.json",
+    "runner_step_timeout_ms": 75000,
+    "backend_step_timeout_ms": 60000
+  },
+  "telemetry": {
+    "model_calls": 208,
+    "latency_ms_total": 954134,
+    "failed_calls": 1,
+    "calls_missing_usage": 207,
+    "prompt_tokens": 1459836,
+    "completion_tokens": 11962,
+    "reasoning_tokens": null,
+    "response_models": [
+      "qwen3.8-flash"
+    ]
+  }
+}

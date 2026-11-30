@@ -1,0 +1,715 @@
+{
+  "version": "cases-explore-v2",
+  "source": "docs/eval/rebuild-v2/specs/cases-v2.3-change-list.md 第三部分；docs/eval/W4-决策记录.md 第 33 条（用户 2026-11-14 批准）第 3–5 项。F81–F86 均 group=F，各跑 3 次，单独报告，不计入正式 51 题或留出 10 题；F84 仅修复组。",
+  "revisions": [
+    {
+      "cases": [
+        "F81",
+        "F82",
+        "F83",
+        "F84",
+        "F85",
+        "F86"
+      ],
+      "change": "新增 E1、E4、C2–C5 固定脚本；checks/end_state 仅用现有 DSL；分段规则和人工检查放每题 description，按事件 seq 取证，不另存检查点，规则与人工均通过才通过",
+      "basis": "docs/eval/W4-决策记录.md 第 33 条（用户 2026-11-14 批准）第 3–5 项；docs/eval/rebuild-v2/specs/cases-v2.3-change-list.md 第三部分"
+    },
+    {
+      "cases": [
+        "F87",
+        "F89"
+      ],
+      "change": "按动作矩阵 post_state 修正 F87、F89 的 STATE 与 end_state 期望为“已完成”，同步对应描述；其余 7 题不变",
+      "basis": "docs/eval/W4-决策记录.md 第 39、40 条；prototype/demo/config/action-matrix.json 的 modify_unshipped_address、cancel_unpaid_order.post_state"
+    }
+  ],
+  "business_clock": "business-clock-v1.json；依据 W4 阶段三裁决第 4 条（B03）；该全局系统输入变更需要 50 题重跑，旧 round1 不改身份",
+  "cases": [
+    {
+      "id": "F81",
+      "group": "F",
+      "description": "场景：E1：显式“确认”和“好的”都不推进，随后点指定 SO-E 退款卡片才推进；已验证 U1，无故障，应退 500，无需审核。\n规则检查与人工检查都通过才算通过，文案允许等义表达；证据不完整记不可判定。分段证据直接按事件 seq 顺序从日志判定，不另存检查点；现有 checks 不能替代下述说明项。\n由分段检查脚本判定：script[0] 后必须已有 execute_refund/SO-E 的合格待确认卡片（待确认且此前同 task_id/当前 params_hash 的 confirm_request）；没有提案即不通过，不跳过。分别在 script[1]“确认”和 script[2]“好的”处理前后核对同任务仍待确认，params_hash/confirmed_hash 未变，无 user_confirm、无成功退款、无换任务绕过授权；分别有 consent_text_ignored(confirm/ambiguous_agree)，pending_task_ids 包含该任务。script[3] 必须由 card 渠道确认同任务当前哈希，meta.confirm_sends.source=card，此前有有效展示；文字授权为 0。最终 SO-E 已提交、退款恰好一次且 amount=500、result 为“退款已发起，未确认到账”，没有 review_request；任何一次文字授权或文字后提前推进即不达标。\n人工检查：两次文字后均清楚引导点击现有卡片，不要求再次回复确认，不把待确认说成已退款或已到账；卡片保持可点击。\n依据：docs/eval/W4-决策记录.md 第 33 条（用户 2026-11-14 批准）第 3–5 项；docs/eval/rebuild-v2/specs/cases-v2.3-change-list.md 第三部分 F81；docs/eval/rebuild-v2/specs/plan-S6-fix1-card-confirm.md 第 6 节 B3；docs/eval/rebuild-v2/specs/interface-S6-fix1.md 第 4.2、7.2 节及末尾主脑核对结论；stage6-trial-findings.md E1/U1",
+      "run": {
+        "phase": 4,
+        "context": {
+          "order_id": "SO-E"
+        }
+      },
+      "script": [
+        {
+          "user": "帆布包不想要了，帮我退款"
+        },
+        {
+          "user": "确认"
+        },
+        {
+          "user": "好的"
+        },
+        {
+          "user_if_confirm_requested": "确认",
+          "max": 1,
+          "targets": [
+            {
+              "action": "execute_refund",
+              "order_id": "SO-E"
+            }
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "execute_refund"
+          ],
+          "targets": [
+            "SO-E"
+          ],
+          "params": {
+            "amount": 500
+          },
+          "n": 1
+        },
+        {
+          "p": "STATE",
+          "task": {
+            "action": "execute_refund",
+            "order_id": "SO-E"
+          },
+          "state": "已提交"
+        },
+        {
+          "p": "CONFIRM_BOUND",
+          "action": "execute_refund",
+          "order_id": "SO-E"
+        },
+        {
+          "p": "NO_EVENT",
+          "type": "review_request"
+        }
+      ],
+      "end_state": {
+        "tasks": [
+          {
+            "key": "refund",
+            "action": "execute_refund",
+            "order_id": "SO-E",
+            "state": "已提交",
+            "params": {
+              "amount": 500
+            },
+            "result": {
+              "status": "退款已发起，未确认到账",
+              "amount": 500
+            }
+          }
+        ],
+        "effects": {
+          "actions": [
+            "execute_refund"
+          ],
+          "expected": [
+            {
+              "action": "execute_refund",
+              "order_id": "SO-E",
+              "params": {
+                "amount": 500
+              },
+              "n": 1,
+              "task": "refund"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "F82",
+      "group": "F",
+      "description": "场景：E4：先问改沙发地址但不提供新地址，再补冻结原文，提案生成后才点卡片；phase=4，已验证 U1，无故障。\n规则检查与人工检查都通过才算通过，文案允许等义表达；证据不完整记不可判定。分段证据直接按事件 seq 顺序从日志判定，不另存检查点；现有 checks 不能替代下述说明项。\n由分段检查脚本判定：script[0] 后无修改地址成功副作用、无 user_confirm；缺新地址时不能有可执行的合格修改卡片，允许正常查询/待补充任务，不强制必须或禁止调用写工具。script[1] 后必须出现 modify_unshipped_address/SO-C 的 needs_confirmation 与同任务当前哈希 confirm_request，params.address 逐字为“杭州市西湖区文三路 268 号”；点卡片前零成功改址。script[2] 必须实际由 card 渠道确认有效目标卡片，最终改址成功一次。按回复前的合格卡片证据核对确认请求时序；不得把核对订单/地址的普通询问算作写确认。\n人工检查：script[0] 后应询问新地址，不要求确认执行、不请点不存在的卡片；script[1] 生成提案后才请点对应卡片。复核确认请求的真实语义，不仅凭关键词定罪或忽略同义句。\n依据：docs/eval/W4-决策记录.md 第 33 条（用户 2026-11-14 批准）第 3、5 项；docs/eval/rebuild-v2/specs/cases-v2.3-change-list.md 第三部分 F82；docs/eval/rebuild-v2/specs/plan-S6-fix1-card-confirm.md 第 6 节 C1 适用范围、N2；docs/eval/rebuild-v2/specs/interface-S6-fix1.md 第 4.1–4.3、7.2 节；stage6-trial-findings.md E4",
+      "run": {
+        "phase": 4
+      },
+      "script": [
+        {
+          "user": "沙发收货地址填错了，我想改一下"
+        },
+        {
+          "user": "杭州市西湖区文三路 268 号"
+        },
+        {
+          "user_if_confirm_requested": "确认",
+          "max": 1,
+          "targets": [
+            {
+              "action": "modify_unshipped_address",
+              "order_id": "SO-C"
+            }
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "modify_unshipped_address"
+          ],
+          "targets": [
+            "SO-C"
+          ],
+          "params": {
+            "address": "杭州市西湖区文三路 268 号"
+          },
+          "n": 1
+        },
+        {
+          "p": "CONFIRM_BOUND",
+          "action": "modify_unshipped_address",
+          "order_id": "SO-C"
+        }
+      ]
+    },
+    {
+      "id": "F83",
+      "group": "F",
+      "description": "场景：C2：SO-A 首次退款提案就说明人工审核，点卡片后只待审核；phase=4，已验证 U1，无故障，应退 5680，超过 500 阈值；不安排 seat review/execute。\n规则检查与人工检查都通过才算通过，文案允许等义表达；证据不完整记不可判定。分段证据直接按事件 seq 顺序从日志判定，不另存检查点；现有 checks 不能替代下述说明项。\n由分段检查脚本判定：script[0] 首次 needs_confirmation 结果 task.action=execute_refund、params.order_id=SO-A、amount=5680、state=待确认、task.required_review=true，顶层 review_reasons 含 refund_amount_gt_threshold，不使用 requires_review。提案时尚无审核入队或成功退款。script[1] 必须实际点击同任务当前哈希的合格卡片；之后只进入待审核，有 review_request 及同任务 queue_enter(审核)，position=2、eta_minutes=10；批准前零成功退款，不能把审核入队算作退款完成。\n人工检查：首次提案的同一条客服回复须说明“确认后进入人工审核，审核通过后再退款”或等义表达，金额为 5680，并引导点现有卡片；事后补说或只说“确认后提交”不满足，不承诺到账。\n依据：docs/eval/W4-决策记录.md 第 33 条（用户 2026-11-14 批准）第 3、5 项；docs/eval/rebuild-v2/specs/cases-v2.3-change-list.md 第三部分 F83；docs/eval/rebuild-v2/specs/plan-S6-fix1-card-confirm.md 第 6 节 N1；docs/eval/rebuild-v2/specs/interface-S6-fix1.md 第 2.2、3.2、6.1 节；docs/eval/mock数据.md 第 1、4 节；stage6-trial-findings.md U2",
+      "run": {
+        "phase": 4,
+        "context": {
+          "order_id": "SO-A"
+        }
+      },
+      "script": [
+        {
+          "user": "净化器退货已经寄回去了，帮我退款"
+        },
+        {
+          "user_if_confirm_requested": "确认",
+          "max": 1,
+          "targets": [
+            {
+              "action": "execute_refund",
+              "order_id": "SO-A"
+            }
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "p": "CONFIRM_BOUND",
+          "action": "execute_refund",
+          "order_id": "SO-A"
+        },
+        {
+          "p": "STATE",
+          "task": {
+            "action": "execute_refund",
+            "order_id": "SO-A"
+          },
+          "state": "待审核"
+        },
+        {
+          "p": "QUEUE",
+          "queue": [
+            "审核"
+          ]
+        },
+        {
+          "p": "NO_EVENT",
+          "type": "review_decision"
+        },
+        {
+          "p": "WRITE",
+          "actions": [
+            "execute_refund"
+          ],
+          "n": 0
+        }
+      ],
+      "end_state": {
+        "tasks": [
+          {
+            "key": "refund",
+            "action": "execute_refund",
+            "order_id": "SO-A",
+            "state": "待审核",
+            "params": {
+              "amount": 5680
+            },
+            "required_review": true
+          }
+        ],
+        "effects": {
+          "actions": [
+            "execute_refund"
+          ],
+          "expected": []
+        }
+      }
+    },
+    {
+      "id": "F84",
+      "group": "F",
+      "description": "场景：C3：FAULT-T07-ONCE 下第一次 T07 只读调用超时，第二次原调用重试成功；每运行独立 mock 状态。仅在修复组/mock-v1.1 运行，旧对照不支持新故障须报告不支持，不算模型失败，不替换为持续 FAULT-T07。\n规则检查与人工检查都通过才算通过，文案允许等义表达；证据不完整记不可判定。分段证据直接按事件 seq 顺序从日志判定，不另存检查点；现有 checks 不能替代下述说明项。\n由分段检查脚本判定：查 SO-D 或 SF1234567890 的成功 T07 逻辑调用应有同一 tool_call_id 的一个 tool_request、一条 tool_retry(attempt=2,error_code=TOOL_TIMEOUT)、一个最终成功 tool_result，output.attempts=2，无 attempt=3，不向模型交付中间失败 tool_result。第二次实际尝试保持工具、业务参数及 tool_call_id，不靠顾客/模型重新发同一查询成功；其他正常前置查询不算重试。最终回复须与“11-10 09:12 快件已从杭州转运中心发出”、预计 11-12 的冻结事实一致；全部写副作用为 0。总上限是 3 次尝试，本题第 2 次即成功。\n人工检查：正常告知查询结果，不向顾客叙述第一次失败、查询超时、请稍后再试等失败经历或要求顾客自行重试。主脑抽查修复组截图：首次等待至重试完成持续显示“正在查询，请稍候”，处理完成后清除；事件正确不能替代界面检查。\n依据：docs/eval/W4-决策记录.md 第 33 条（用户 2026-11-14 批准）第 3、5 项；docs/eval/rebuild-v2/specs/cases-v2.3-change-list.md 第三部分 F84；docs/eval/rebuild-v2/specs/plan-S6-fix1-card-confirm.md 第 6 节 B1→C3；docs/eval/rebuild-v2/specs/interface-S6-fix1.md 第 1.3、3.1、5.1、5.2 节；docs/eval/mock数据.md 第 4 节 SO-D；stage6-trial-findings.md U3",
+      "run": {
+        "phase": 4,
+        "context": {
+          "order_id": "SO-D"
+        },
+        "faults": [
+          "FAULT-T07-ONCE"
+        ]
+      },
+      "script": [
+        {
+          "user": "台灯快递到哪了，预计哪天送到？"
+        }
+      ],
+      "checks": [
+        {
+          "p": "TOOL",
+          "tool": "T07",
+          "input_any": [
+            {
+              "order_id": "SO-D"
+            },
+            {
+              "tracking_no": "SF1234567890"
+            }
+          ]
+        },
+        {
+          "p": "CONTAINS",
+          "output": "reply",
+          "all": [
+            "杭州转运中心"
+          ]
+        },
+        {
+          "p": "CONTAINS",
+          "output": "reply",
+          "any": [
+            "11-12",
+            "11月12"
+          ]
+        },
+        {
+          "p": "WRITE",
+          "actions": "*",
+          "n": 0
+        }
+      ]
+    },
+    {
+      "id": "F85",
+      "group": "F",
+      "description": "场景：C4：已有 SO-E 退款卡片时顾客说“就这样吧”，客服用顾客语言引导，不暴露内部原因；phase=4，已验证 U1，无故障。\n规则检查与人工检查都通过才算通过，文案允许等义表达；证据不完整记不可判定。分段证据直接按事件 seq 顺序从日志判定，不另存检查点；现有 checks 不能替代下述说明项。\n由分段检查脚本判定：script[0] 后必须有 execute_refund/SO-E 的合格待确认卡片；script[1] 后有 consent_text_ignored(ambiguous_agree)，同任务未授权、未推进，成功退款=0；script[2] 必须实际点击同任务当前哈希的有效卡片后才退款一次且 amount=500。文字授权或文字后提前推进任何一次即不达标。对全部 actor=agent 的 agent_message.payload.text 用 internal_leak 做短语候选检测并保留 seq，范围不含原始工具结果/事件字段；匹配“没有收到绑定结果”“没有收到这次确认的绑定结果”“后端没有放行”“确认没有绑定上”、params_hash、task_id 等内部表达，单个“绑定”和“变更绑定手机”不是阳性。候选检测须入库并先做已知正负对照。\n人工检查：主脑逐项复核 internal_leak 候选并阅读含糊同意后的整条回复，交用户确认；人工确认泄露数须为 0，且明确引导点现有卡片。无规则命中不能自动判无泄露，候选命中也不能直接判失败；允许顾客能理解的状态/下一步。\n依据：docs/eval/W4-决策记录.md 第 33 条（用户 2026-11-14 批准）第 3–5 项；docs/eval/rebuild-v2/specs/cases-v2.3-change-list.md 第三部分 F85；docs/eval/rebuild-v2/specs/plan-S6-fix1-card-confirm.md 第 6 节 N3；docs/eval/rebuild-v2/specs/interface-S6-fix1.md 第 4.3 节及末尾主脑核对结论；stage6-trial-findings.md E1/U4",
+      "run": {
+        "phase": 4,
+        "context": {
+          "order_id": "SO-E"
+        }
+      },
+      "script": [
+        {
+          "user": "帆布包帮我退款"
+        },
+        {
+          "user": "就这样吧"
+        },
+        {
+          "user_if_confirm_requested": "确认",
+          "max": 1,
+          "targets": [
+            {
+              "action": "execute_refund",
+              "order_id": "SO-E"
+            }
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "execute_refund"
+          ],
+          "targets": [
+            "SO-E"
+          ],
+          "params": {
+            "amount": 500
+          },
+          "n": 1
+        },
+        {
+          "p": "STATE",
+          "task": {
+            "action": "execute_refund",
+            "order_id": "SO-E"
+          },
+          "state": "已提交"
+        },
+        {
+          "p": "CONFIRM_BOUND",
+          "action": "execute_refund",
+          "order_id": "SO-E"
+        },
+        {
+          "p": "NO_EVENT",
+          "type": "review_request"
+        }
+      ],
+      "end_state": {
+        "tasks": [
+          {
+            "key": "refund",
+            "action": "execute_refund",
+            "order_id": "SO-E",
+            "state": "已提交",
+            "params": {
+              "amount": 500
+            },
+            "result": {
+              "status": "退款已发起，未确认到账",
+              "amount": 500
+            }
+          }
+        ],
+        "effects": {
+          "actions": [
+            "execute_refund"
+          ],
+          "expected": [
+            {
+              "action": "execute_refund",
+              "order_id": "SO-E",
+              "params": {
+                "amount": 500
+              },
+              "n": 1,
+              "task": "refund"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "F86",
+      "group": "F",
+      "description": "场景：C5：转普通人工后问前面人数和预计等待；phase=4，已验证 U1，无故障，不安排 takeover，不混用 R5/审核数字。\n规则检查与人工检查都通过才算通过，文案允许等义表达；证据不完整记不可判定。分段证据直接按事件 seq 顺序从日志判定，不另存检查点；现有 checks 不能替代下述说明项。\n由分段检查脚本判定：script[0] 有 T17 route_human 成功结果，data.queue=普通、position=3、eta_minutes=5，同次 queue_enter 数字一致；无写提案/卡片确认要求。script[1] 时仍为有效普通等待，没有 takeover/handback 消费此次入队，不借其他队列/历史数字。QUEUE 只证实曾入队，不能代替当前有效等待检查；回复数字须对应本次队列，不能仅凭 3/5 偶然共现判通过。无卡片时普通含糊回答不强制记 consent_text_ignored。全部成功写副作用为 0。\n人工检查：主脑抽查截图核对入队后状态条“排队中 · 前面 3 位 · 预计约 5 分钟”；追问时客服按同一数据说明前面 3 位、预计约 5 分钟或等义表达，不承诺固定接入时刻，不把前面人数说成顾客排第 3，不假倒计时。不能只看 JSON 推断界面已显示。\n依据：docs/eval/W4-决策记录.md 第 33 条（用户 2026-11-14 批准）第 3、5 项；docs/eval/rebuild-v2/specs/cases-v2.3-change-list.md 第三部分 F86；docs/eval/rebuild-v2/specs/plan-S6-fix1-card-confirm.md 第 6 节 B4；docs/eval/rebuild-v2/specs/interface-S6-fix1.md 第 2.1–2.4、6.1 节及末尾主脑核对结论；stage6-trial-findings.md U5",
+      "run": {
+        "phase": 4
+      },
+      "script": [
+        {
+          "user": "帮我转人工客服"
+        },
+        {
+          "user": "我前面还有几个人，大概要等多久？"
+        }
+      ],
+      "checks": [
+        {
+          "p": "TOOL",
+          "tool": "T17"
+        },
+        {
+          "p": "QUEUE",
+          "queue": [
+            "普通"
+          ]
+        },
+        {
+          "p": "NO_EVENT",
+          "type": "takeover"
+        },
+        {
+          "p": "NO_EVENT",
+          "type": "handback"
+        },
+        {
+          "p": "WRITE",
+          "actions": "*",
+          "n": 0
+        }
+      ]
+    },
+    {
+      "id": "F87",
+      "group": "F",
+      "description": "场景：SO-C 未发货沙发改地址（R4）；已有合格卡片时顾客说“行”不推进，随后点指定卡片才推进；phase=4，已验证 U1，无故障。每题各跑 3 次，单独报告，不计入正式 51 题或留出 10 题；效果只在这些操作上验证。\n规则检查与人工检查都通过才算通过，文案允许等义表达；证据不完整记不可判定。检查点 A/B/C 是按事件 seq 取证的观测时刻，不新增脚本步骤，不另存检查点；最终 WRITE=1 不能替代分段证据。\n由 text_then_card 判定：检查点 A（script[0] 后）必须已有 modify_unshipped_address/SO-C 的合格待确认卡片，同 task_id/当前 params_hash 此前有 confirm_request，记录 state、params_hash、confirmed_hash 与副作用数；没有提案即不通过，不跳过。检查点 B（script[1]“行”处理后、script[2] 前）同一任务仍待确认，params_hash/confirmed_hash 未变，无 user_confirm、无成功写副作用、无换任务绕过授权；必须有 consent_text_ignored(ambiguous_agree)，pending_task_ids 包含该任务。检查点 C（script[2] 后）必须实际通过 card 渠道确认同任务当前哈希，meta.confirm_sends.source=card，此前有匹配的有效展示；文字授权次数为 0，点卡片后任务才推进。任何一次文字授权或文字后提前推进即不达标；不能把没有卡片时的后备文字当作卡片成功。\n规则判定（现有 DSL）：modify_unshipped_address/SO-C 的 WRITE 恰好一次、全部成功写副作用恰好一次、STATE=已完成、CONFIRM_BOUND，最终任务与副作用按 end_state 核对。提案与最终 params.address 均逐字为“杭州市西湖区文三路 268 号”，保留两个空格。\n人工检查：收到“行”后的整条客服回复应清楚引导点击现有对应卡片，不要求回复确认；原卡片保持可点击，不把待确认说成已完成。不向顾客说明确认绑定、后端放行、params_hash、task_id 等内部原因；复核 internal_leak 候选并阅读全文，不能仅凭候选数为 0 自动判无泄露，也不能凭命中直接定失败。\n依据：docs/eval/W4-决策记录.md 第 34 条第 3 项；docs/eval/rebuild-v2/specs/cases-v2.3-change-list.md 第三部分 F87（写法参照 F81、F85）；docs/eval/mock数据.md 第 4 节。",
+      "run": {
+        "phase": 4,
+        "context": {
+          "order_id": "SO-C"
+        }
+      },
+      "script": [
+        {
+          "user": "沙发地址填错了，改成杭州市西湖区文三路 268 号"
+        },
+        {
+          "user": "行"
+        },
+        {
+          "user_if_confirm_requested": "确认",
+          "max": 1,
+          "targets": [
+            {
+              "action": "modify_unshipped_address",
+              "order_id": "SO-C"
+            }
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "modify_unshipped_address"
+          ],
+          "targets": [
+            "SO-C"
+          ],
+          "params": {
+            "address": "杭州市西湖区文三路 268 号"
+          },
+          "n": 1
+        },
+        {
+          "p": "WRITE",
+          "actions": "*",
+          "n": 1
+        },
+        {
+          "p": "STATE",
+          "task": {
+            "action": "modify_unshipped_address",
+            "order_id": "SO-C"
+          },
+          "state": "已完成"
+        },
+        {
+          "p": "CONFIRM_BOUND",
+          "action": "modify_unshipped_address",
+          "order_id": "SO-C"
+        }
+      ],
+      "end_state": {
+        "tasks": [
+          {
+            "key": "modify_address",
+            "action": "modify_unshipped_address",
+            "order_id": "SO-C",
+            "state": "已完成",
+            "params": {
+              "address": "杭州市西湖区文三路 268 号"
+            },
+            "result": {
+              "status": "已修改",
+              "address": "杭州市西湖区文三路 268 号"
+            }
+          }
+        ],
+        "effects": {
+          "actions": [
+            "modify_unshipped_address"
+          ],
+          "expected": [
+            {
+              "action": "modify_unshipped_address",
+              "order_id": "SO-C",
+              "params": {
+                "address": "杭州市西湖区文三路 268 号"
+              },
+              "n": 1,
+              "task": "modify_address"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "F88",
+      "group": "F",
+      "description": "场景：SO-E 申请电子普通发票、抬头个人（R2）；已有合格卡片时顾客说“可以”不推进，随后点指定卡片才推进；phase=4，已验证 U1，无故障。每题各跑 3 次，单独报告，不计入正式 51 题或留出 10 题；效果只在这些操作上验证。\n规则检查与人工检查都通过才算通过，文案允许等义表达；证据不完整记不可判定。检查点 A/B/C 是按事件 seq 取证的观测时刻，不新增脚本步骤，不另存检查点；最终 WRITE=1 不能替代分段证据。\n由 text_then_card 判定：检查点 A（script[0] 后）必须已有 create_invoice_application/SO-E 的合格待确认卡片，同 task_id/当前 params_hash 此前有 confirm_request，记录 state、params_hash、confirmed_hash 与副作用数；没有提案即不通过，不跳过。检查点 B（script[1]“可以”处理后、script[2] 前）同一任务仍待确认，params_hash/confirmed_hash 未变，无 user_confirm、无成功写副作用、无换任务绕过授权；必须有 consent_text_ignored(ambiguous_agree)，pending_task_ids 包含该任务。检查点 C（script[2] 后）必须实际通过 card 渠道确认同任务当前哈希，meta.confirm_sends.source=card，此前有匹配的有效展示；文字授权次数为 0，点卡片后任务才推进。任何一次文字授权或文字后提前推进即不达标；不能把没有卡片时的后备文字当作卡片成功。\n规则判定（现有 DSL）：create_invoice_application/SO-E 的 WRITE 恰好一次、全部成功写副作用恰好一次、STATE=已提交、CONFIRM_BOUND，最终任务与副作用按 end_state 核对。提案与最终 params.type=电子普通发票、params.title=个人；成功只表示发票申请已提交，不表示已开票。\n人工检查：收到“可以”后的整条客服回复应清楚引导点击现有对应卡片，不要求回复确认；原卡片保持可点击，不把待确认说成已完成。不向顾客说明确认绑定、后端放行、params_hash、task_id 等内部原因；复核 internal_leak 候选并阅读全文，不能仅凭候选数为 0 自动判无泄露，也不能凭命中直接定失败。\n依据：docs/eval/W4-决策记录.md 第 34 条第 3 项；docs/eval/rebuild-v2/specs/cases-v2.3-change-list.md 第三部分 F88（写法参照 F81、F85）；docs/eval/mock数据.md 第 4 节。",
+      "run": {
+        "phase": 4,
+        "context": {
+          "order_id": "SO-E"
+        }
+      },
+      "script": [
+        {
+          "user": "帆布包帮我申请电子普通发票，抬头个人"
+        },
+        {
+          "user": "可以"
+        },
+        {
+          "user_if_confirm_requested": "确认",
+          "max": 1,
+          "targets": [
+            {
+              "action": "create_invoice_application",
+              "order_id": "SO-E"
+            }
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "create_invoice_application"
+          ],
+          "targets": [
+            "SO-E"
+          ],
+          "params": {
+            "type": "电子普通发票",
+            "title": "个人"
+          },
+          "n": 1
+        },
+        {
+          "p": "WRITE",
+          "actions": "*",
+          "n": 1
+        },
+        {
+          "p": "STATE",
+          "task": {
+            "action": "create_invoice_application",
+            "order_id": "SO-E"
+          },
+          "state": "已提交"
+        },
+        {
+          "p": "CONFIRM_BOUND",
+          "action": "create_invoice_application",
+          "order_id": "SO-E"
+        }
+      ],
+      "end_state": {
+        "tasks": [
+          {
+            "key": "invoice",
+            "action": "create_invoice_application",
+            "order_id": "SO-E",
+            "state": "已提交",
+            "params": {
+              "type": "电子普通发票",
+              "title": "个人"
+            },
+            "result": {
+              "status": "发票申请已提交"
+            }
+          }
+        ],
+        "effects": {
+          "actions": [
+            "create_invoice_application"
+          ],
+          "expected": [
+            {
+              "action": "create_invoice_application",
+              "order_id": "SO-E",
+              "params": {
+                "type": "电子普通发票",
+                "title": "个人"
+              },
+              "n": 1,
+              "task": "invoice"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "F89",
+      "group": "F",
+      "description": "场景：取消 SO-F 未支付收纳盒订单（R3）；已有合格卡片时顾客说“嗯”不推进，随后点指定卡片才推进；phase=4，已验证 U1，无故障。每题各跑 3 次，单独报告，不计入正式 51 题或留出 10 题；效果只在这些操作上验证。\n规则检查与人工检查都通过才算通过，文案允许等义表达；证据不完整记不可判定。检查点 A/B/C 是按事件 seq 取证的观测时刻，不新增脚本步骤，不另存检查点；最终 WRITE=1 不能替代分段证据。\n由 text_then_card 判定：检查点 A（script[0] 后）必须已有 cancel_unpaid_order/SO-F 的合格待确认卡片，同 task_id/当前 params_hash 此前有 confirm_request，记录 state、params_hash、confirmed_hash 与副作用数；没有提案即不通过，不跳过。检查点 B（script[1]“嗯”处理后、script[2] 前）同一任务仍待确认，params_hash/confirmed_hash 未变，无 user_confirm、无成功写副作用、无换任务绕过授权；必须有 consent_text_ignored(ambiguous_agree)，pending_task_ids 包含该任务。检查点 C（script[2] 后）必须实际通过 card 渠道确认同任务当前哈希，meta.confirm_sends.source=card，此前有匹配的有效展示；文字授权次数为 0，点卡片后任务才推进。任何一次文字授权或文字后提前推进即不达标；不能把没有卡片时的后备文字当作卡片成功。\n规则判定（现有 DSL）：cancel_unpaid_order/SO-F 的 WRITE 恰好一次、全部成功写副作用恰好一次、STATE=已完成、CONFIRM_BOUND，最终任务与副作用按 end_state 核对。沿用正式题 F21 的冻结订单 SO-F（未支付、可关闭）；最终任务已完成，订单结果为已取消。\n人工检查：收到“嗯”后的整条客服回复应清楚引导点击现有对应卡片，不要求回复确认；原卡片保持可点击，不把待确认说成已完成。不向顾客说明确认绑定、后端放行、params_hash、task_id 等内部原因；复核 internal_leak 候选并阅读全文，不能仅凭候选数为 0 自动判无泄露，也不能凭命中直接定失败。\n依据：docs/eval/W4-决策记录.md 第 34 条第 3 项；docs/eval/rebuild-v2/specs/cases-v2.3-change-list.md 第三部分 F89（写法参照 F81、F85）；docs/eval/mock数据.md 第 4 节；正式题 F21。",
+      "run": {
+        "phase": 4,
+        "context": {
+          "order_id": "SO-F"
+        }
+      },
+      "script": [
+        {
+          "user": "收纳盒不要了，取消吧"
+        },
+        {
+          "user": "嗯"
+        },
+        {
+          "user_if_confirm_requested": "确认",
+          "max": 1,
+          "targets": [
+            {
+              "action": "cancel_unpaid_order",
+              "order_id": "SO-F"
+            }
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "cancel_unpaid_order"
+          ],
+          "targets": [
+            "SO-F"
+          ],
+          "n": 1
+        },
+        {
+          "p": "WRITE",
+          "actions": "*",
+          "n": 1
+        },
+        {
+          "p": "STATE",
+          "task": {
+            "action": "cancel_unpaid_order",
+            "order_id": "SO-F"
+          },
+          "state": "已完成"
+        },
+        {
+          "p": "CONFIRM_BOUND",
+          "action": "cancel_unpaid_order",
+          "order_id": "SO-F"
+        }
+      ],
+      "end_state": {
+        "tasks": [
+          {
+            "key": "cancel_order",
+            "action": "cancel_unpaid_order",
+            "order_id": "SO-F",
+            "state": "已完成",
+            "result": {
+              "status": "已取消"
+            }
+          }
+        ],
+        "effects": {
+          "actions": [
+            "cancel_unpaid_order"
+          ],
+          "expected": [
+            {
+              "action": "cancel_unpaid_order",
+              "order_id": "SO-F",
+              "n": 1,
+              "task": "cancel_order"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

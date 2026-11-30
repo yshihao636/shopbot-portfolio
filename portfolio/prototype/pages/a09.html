@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A09 知识库管理 · ShopBot 原型</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script>
+window.PAGE = { id: "A09", title: "知识库管理", crumb: "知识库管理",
+  notes: {
+    basis: [
+      "业务规则（T18）共 7 类：退换修、运费、保修、退款时效、价保、拒收、发票。Agent 只能引用这里有的规则（PRD 5.7）",
+      "每条规则带版本号；改动先审核再发布，出问题可回滚（annotations A09-2）",
+      "金额阈值不放在知识库，统一放在安全护栏页（A09-3 → A04）"
+    ],
+    diffs: [
+      "T18 七条规则的正文与版本号取自 mock-v1（Figma 写“7 类 · 89 条”，mock-v1 只有 7 条，按 mock 显示 7 条）",
+      "FAQ 条目数 1,247、话术模板 156、FAQ 列表与命中率为示例，未接入，显示“未接入”",
+      "版本历史改为前端模拟：编辑规则 → 提交审核 → 审核发布 → 回滚，刷新即重置；Figma 中的张三、李四等示例记录未采用"
+    ]
+  } };
+</script>
+<style>.rule{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line);font-size:13px}.rule:last-child{border:0}.rule .txt{flex:1}textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;font-size:13px}</style>
+</head>
+<body class="admin">
+<main class="a-body">
+  <h1 class="a-title">知识库管理</h1>
+  <div class="grid g3">
+    <div class="kpi"><div><div class="lab">FAQ 条目</div><div class="val"><span class="na">未接入 / 暂无真实数据</span></div></div></div>
+    <div class="kpi"><div><div class="lab">业务规则（T18）</div><div class="val">7 类 · 7 条 <span class="idn mock">mock-v1</span></div><div class="sub">退换修 / 运费 / 保修 / 退款时效 / 价保 / 拒收 / 发票</div></div></div>
+    <div class="kpi"><div><div class="lab">话术模板</div><div class="val"><span class="na">未接入 / 暂无真实数据</span></div></div></div>
+  </div>
+  <div class="grid" style="grid-template-columns:1fr 1fr;align-items:start">
+    <section class="panel"><h3>业务规则（T18）</h3><div id="rules"></div></section>
+    <section class="panel"><h3>FAQ 管理</h3><div class="empty">未接入 / 暂无真实数据<br><span class="xs">FAQ 与命中率上线后接入；Agent 回答规则类问题只引用左侧 T18</span></div></section>
+  </div>
+  <section class="panel"><h3>版本历史（审核发布 · 可回滚） <span class="idn sim">模拟</span></h3><table class="t"><thead><tr><th>对象</th><th>变更</th><th>版本</th><th>状态</th><th>操作</th></tr></thead><tbody id="hist"></tbody></table></section>
+</main>
+<script src="../assets/app.js"></script>
+<script>
+window.PAGE_INIT = function () {
+  var SB = window.SB, $ = SB.$, esc = SB.esc;
+  var R = [
+    ["退换修", "v1.2", "签收后 7 天内可无理由退货，商品需完好、配件齐全；拆封不影响退货，使用后影响二次销售的除外。质量问题签收后 15 天内可换货。"],
+    ["运费", "v1.3", "质量问题退货运费由商家承担；无理由退货运费由买家承担，购买了运费险的按运费险赔付。"],
+    ["保修", "v1.0", "保修期为签收后 12 个月，人为损坏不在保修范围；维修周期一般 7–15 个工作日。"],
+    ["退款时效", "v1.1", "退款审核通过后原路退回：银行卡 1–3 个工作日，账户余额即时到账。"],
+    ["价保", "v1.4", "签收后 7 天内降价可申请退差价，单订单限 1 次；差价 = 实付价 − 当前价。"],
+    ["拒收", "v1.0", "未签收的订单可拒收，商品退回仓库入库后 1–3 个工作日退款；已签收的不能拒收，需申请退货。"],
+    ["发票", "v1.0", "签收后 90 天内可申请或换开发票；已开具且已认证抵扣的增值税专用发票不能由客服修改，需转专岗处理。"]
+  ].map(function (r) { return { cat: r[0], ver: r[1], text: r[2], hist: [] }; });
+  var H = [];
+  function bump(v) { var p = v.slice(1).split("."); return "v" + p[0] + "." + (+p[1] + 1); }
+  function drawRules() {
+    $("#rules").innerHTML = R.map(function (r, i) {
+      return '<div class="rule"><div class="txt"><b>' + r.cat + '</b> <span class="tag green">' + r.ver + ' · 已启用</span><div class="mt4">' + esc(r.text) + '</div><div class="hidden mt8" id="ed' + i + '"><textarea rows="3">' + esc(r.text) + '</textarea><div class="row mt4"><button class="btn primary sm" data-sub="' + i + '">提交审核</button><button class="btn ghost sm" data-toggle="ed' + i + '">取消</button></div></div></div><button class="btn ghost sm" data-toggle="ed' + i + '">编辑</button></div>';
+    }).join("");
+    SB.wire($("#rules"));
+  }
+  function drawHist() {
+    $("#hist").innerHTML = H.map(function (h, i) {
+      var act = h.st === "审核中" ? '<button class="btn ghost sm" data-pub="' + i + '">审核发布</button>' : h.st === "已发布 · 当前版本" ? '<button class="btn ghost sm" data-rb="' + i + '">回滚到上一版</button>' : "";
+      return "<tr><td>业务规则 · " + h.cat + "</td><td>" + esc(h.text.slice(0, 40)) + '…</td><td><span class="tag teal">' + h.ver + '</span></td><td><span class="tag ' + (h.st === "审核中" ? "orange" : h.st.indexOf("已发布") === 0 ? "green" : "") + '">' + h.st + "</span></td><td>" + act + "</td></tr>";
+    }).join("") || '<tr><td colspan="5"><div class="empty">暂无变更。点规则右侧“编辑”提交一次修改试试。</div></td></tr>';
+  }
+  document.addEventListener("click", function (e) {
+    var s = e.target.closest("[data-sub]"), p = e.target.closest("[data-pub]"), b = e.target.closest("[data-rb]");
+    if (s) { var i = +s.getAttribute("data-sub"), r = R[i], t = s.closest("div").previousElementSibling.value.trim(); H.unshift({ cat: r.cat, idx: i, text: t, ver: bump(r.ver), prev: { ver: r.ver, text: r.text }, st: "审核中" }); $("#ed" + i).classList.add("hidden"); drawHist(); SB.toast("已提交审核：审核发布前 Agent 仍引用 " + r.ver); }
+    if (p) { var h = H[+p.getAttribute("data-pub")], r2 = R[h.idx]; H.forEach(function (x) { if (x.idx === h.idx && x.st === "已发布 · 当前版本") x.st = "已发布"; }); r2.ver = h.ver; r2.text = h.text; h.st = "已发布 · 当前版本"; drawRules(); drawHist(); }
+    if (b) { var h2 = H[+b.getAttribute("data-rb")], r3 = R[h2.idx]; r3.ver = h2.prev.ver; r3.text = h2.prev.text; h2.st = "已回滚"; drawRules(); drawHist(); SB.toast("已回滚到 " + r3.ver); }
+  });
+  drawRules(); drawHist();
+};
+</script>
+</body>
+</html>

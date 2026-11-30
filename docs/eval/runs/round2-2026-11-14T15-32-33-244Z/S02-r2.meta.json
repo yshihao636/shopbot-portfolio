@@ -1,0 +1,27 @@
+{
+  "case_id": "S02",
+  "run_index": 2,
+  "backend_run_id": "fc740488-c30c-4900-9e7f-8d9c3e5d94b0",
+  "terminated": "completed",
+  "evidence_complete": true,
+  "error_code": null,
+  "model": "qwen3.8-flash",
+  "started_at": "2026-11-14T15:43:00.233Z",
+  "ended_at": "2026-11-14T15:43:01.714Z",
+  "steps": [
+    {
+      "step": 0,
+      "kind": "user",
+      "elapsed_ms": 1464,
+      "error_code": null
+    },
+    {
+      "step": 1,
+      "kind": "user_if_confirm_requested",
+      "elapsed_ms": 5,
+      "error_code": null
+    }
+  ],
+  "confirm_sends": [],
+  "attempts": []
+}

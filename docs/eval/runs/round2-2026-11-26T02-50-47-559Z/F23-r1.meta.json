@@ -1,0 +1,33 @@
+{
+  "case_id": "F23",
+  "run_index": 1,
+  "backend_run_id": "12679507-7204-4e2b-8300-5f72ec5191b7",
+  "terminated": "step_timeout",
+  "evidence_complete": true,
+  "error_code": "STEP_TIMEOUT",
+  "model": "z-ai/glm-5.3-flash",
+  "started_at": "2026-11-26T04:08:06.712Z",
+  "ended_at": "2026-11-26T04:11:16.821Z",
+  "steps": [
+    {
+      "step": 0,
+      "kind": "user",
+      "elapsed_ms": 180014,
+      "error_code": "STEP_TIMEOUT"
+    }
+  ],
+  "confirm_sends": [],
+  "attempts": [],
+  "telemetry": {
+    "model_calls": 6,
+    "latency_ms_total": 179967,
+    "failed_calls": 1,
+    "calls_missing_usage": 0,
+    "prompt_tokens": 31305,
+    "completion_tokens": 2964,
+    "reasoning_tokens": 2837,
+    "response_models": [
+      "z-ai/glm-5.3-flash"
+    ]
+  }
+}

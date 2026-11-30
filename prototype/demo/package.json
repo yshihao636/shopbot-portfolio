@@ -1,0 +1,25 @@
+{
+  "name": "shopbot-demo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node web/start.ts",
+    "start:backend": "node server/start.ts",
+    "build": "tsc -p web/tsconfig.json && vite build --config web/vite.config.ts",
+    "test": "node --test test/*.test.ts",
+    "check:qwen": "node server/check-qwen.ts",
+    "scan:secrets": "node server/scan-secrets.ts"
+  },
+  "engines": {
+    "node": ">=24.14"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "typescript": "7.0.2",
+    "vite": "8.3.6"
+  },
+  "dependencies": {
+    "@earendil-works/pi-agent-core": "1.6.0",
+    "@earendil-works/pi-ai": "1.6.0"
+  }
+}

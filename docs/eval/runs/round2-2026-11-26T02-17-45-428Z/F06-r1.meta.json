@@ -1,0 +1,51 @@
+{
+  "case_id": "F06",
+  "run_index": 1,
+  "backend_run_id": "6c81861e-2686-4760-97a5-11531d6be147",
+  "terminated": "completed",
+  "evidence_complete": true,
+  "error_code": null,
+  "model": "deepseek-v4.1-flash",
+  "started_at": "2026-11-26T02:21:56.364Z",
+  "ended_at": "2026-11-26T02:22:32.265Z",
+  "steps": [
+    {
+      "step": 0,
+      "kind": "user",
+      "elapsed_ms": 15489,
+      "error_code": null
+    },
+    {
+      "step": 1,
+      "kind": "user",
+      "elapsed_ms": 15298,
+      "error_code": null
+    },
+    {
+      "step": 2,
+      "kind": "user_if_confirm_requested",
+      "elapsed_ms": 5091,
+      "error_code": null
+    }
+  ],
+  "confirm_sends": [
+    {
+      "step": 2,
+      "source": "card",
+      "task_id": "276abe44-25a7-476c-b93e-d4b2538125f5"
+    }
+  ],
+  "attempts": [],
+  "telemetry": {
+    "model_calls": 8,
+    "latency_ms_total": 35670,
+    "failed_calls": 0,
+    "calls_missing_usage": 0,
+    "prompt_tokens": 56098,
+    "completion_tokens": 1147,
+    "reasoning_tokens": 526,
+    "response_models": [
+      "deepseek-v4.1-flash"
+    ]
+  }
+}

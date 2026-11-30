@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C07 地址修改 · ShopBot 原型</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script>
+window.PAGE = { id: "C07", title: "地址修改（Phase 4 演示）",
+  notes: {
+    basis: [
+      "顶部标明“Phase 4 演示”：改地址是 R4，按灰度计划 Phase 4 才开放（PRD 9.2）",
+      "未发货改地址：R4，用户确认后可执行；同一订单只能改 1 次（PRD 5.6）",
+      "已发货改地址：R5，Agent 不执行，按钮改为“转人工改地址”，进专岗队列（PRD 5.5）"
+    ],
+    diffs: [
+      "业务数据按 mock-v1：可改订单 SO-C 北欧三人沙发（仓库拣货中，改地址已用 0 次），不可改订单 SO-D 智能台灯（已发货）；Figma 为 SO20260709-3847 / SO20260708-2201",
+      "原地址按 mock-v1 脱敏为“上海市浦东新区张江路***”；Agent 回显的新地址按 PRD 5.8 脱敏为“杭州市西湖区文三路***”（Figma 回显完整门牌）",
+      "预计送达按 mock-v1 为“不变”（Figma 写 07-12）"
+    ]
+  } };
+</script>
+</head>
+<body class="client">
+<div class="phone"><main class="c-body" id="s">
+  <div class="callout"><b>阶段 4 演示（非首发能力）</b><div class="small">未发货订单改地址属 R4，阶段 4 才开放自动执行；已发货订单改地址属 R5，始终转人工专岗。</div></div>
+</main></div>
+<script src="../assets/app.js"></script>
+<script>
+window.PAGE_INIT = function () {
+  var SB = window.SB, s = SB.$("#s");
+  SB.add(s, SB.user("我的订单地址填错了，能改吗？", "11:04"));
+  SB.add(s, SB.bot('我来帮您查看可以修改地址的订单：<div class="card white mt8">' +
+    '<div class="row between"><span class="faint num">SO-C</span><span class="row"><span class="tag">仓库拣货中</span><span class="tag green">可修改</span></span></div><div style="font-size:14px">北欧三人沙发</div><div class="sep"></div>' +
+    '<div class="row between"><span class="faint num">SO-D</span><span class="row"><span class="tag orange">已发货</span><span class="tag">不可修改</span></span></div><div class="faint" style="font-size:14px;text-decoration:line-through">智能台灯</div>' +
+    "<div>" + SB.idn("mock", "mock-v1") + '</div></div><div class="mt8"><b>已发货订单改地址需转人工专岗处理（R5）。未发货订单请选择：</b></div>' +
+    '<div class="row mt8" id="pick"><button class="btn primary sm" id="pc">修改 SO-C</button><button class="btn ghost sm" id="pd">转人工改 SO-D 地址</button></div>', "11:05"));
+  SB.$("#pd").onclick = function () {
+    SB.$("#pick").remove();
+    SB.add(s, SB.user("台灯那单也要改", "11:05"));
+    SB.add(s, SB.bot('SO-D 已发货，改地址属于必须由人工处理的操作，我不能代为修改。已为您转入<b>R5 专岗队列</b>，并附上订单与对话摘要。 ' + SB.stamp("转专岗") + ' ' + SB.idn("sim", "模拟"), "11:05"));
+  };
+  SB.$("#pc").onclick = function () {
+    SB.$("#pick").remove();
+    SB.add(s, SB.user("修改 SO-C，新地址是杭州市西湖区文三路268号", "11:05"));
+    SB.add(s, SB.bot('正在为您验证新地址…<div class="card white mt8" id="ac"><div class="row between"><b>地址修改确认</b><span id="st">' + SB.stamp("待确认") + "</span></div>" +
+      '<div><span class="tag red">旧</span> 原地址</div><div style="font-size:14px">上海市浦东新区张江路***</div><div class="sep"></div>' +
+      '<div><span class="tag green">新</span> 新地址</div><div style="font-size:14px">杭州市西湖区文三路***</div><div class="sep"></div>' +
+      '<div class="kv"><span>配送范围</span><span>可配送 ✓</span></div><div class="kv"><span>运费变化</span><span>不变</span></div><div class="kv"><span>预计送达</span><span>不变</span></div>' +
+      '<div class="risk warn"><div><b>注意</b><p>每个订单仅可修改 1 次地址，修改后不可撤回（SO-C 已用 0/1 次）</p></div></div>' +
+      '<div class="actions" id="act"><button class="btn primary" id="ok">确认修改</button><button class="btn ghost" id="no">取消</button></div>' +
+      "<div>" + SB.idn("mock", "mock-v1") + " " + SB.idn("sim", "模拟状态") + "</div></div>", "11:06"));
+    var done = false;
+    SB.$("#ok").onclick = function () {
+      if (done) return; done = true; SB.$("#act").remove(); SB.$("#st").innerHTML = SB.stamp("已完成");
+      SB.add(s, SB.user("确认修改", "11:06"));
+      SB.add(s, SB.bot('<div class="card" style="text-align:center"><b style="font-size:14px">✓ 地址修改成功</b><div>订单号：SO-C</div><div>新地址：杭州市西湖区文三路***</div><div style="color:var(--orange)">ⓘ 该订单已用完 1 次修改机会</div></div><div class="mt8">地址已更新，商品会按新地址配送。</div>', "11:07"));
+    };
+    SB.$("#no").onclick = function () {
+      if (done) return; done = true; SB.$("#act").remove(); SB.$("#st").innerHTML = SB.stamp("已取消"); SB.$("#ac").classList.add("void");
+      SB.add(s, SB.user("取消", "11:06"));
+      SB.add(s, SB.bot("好的，地址保持不变，本次修改不会执行，修改次数仍为 0/1。", "11:06"));
+    };
+  };
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A04 安全护栏配置 · ShopBot 原型</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/evidence.js"></script>
+<script>
+window.PAGE = { id: "A04", title: "安全护栏配置", crumb: "安全护栏配置",
+  notes: {
+    basis: [
+      "禁止自动执行清单 12 项，逐条对应 PRD 5.5，每项标风险等级",
+      "唯一例外是“超阈值退款”：R4，坐席审核通过后 Agent 可以执行；其余都是 R5，任何阶段只进专岗队列",
+      "金额和频率阈值集中在本页配置，口径是“超过阈值才审核”（PRD 5.6；mock-v1：等于 ¥500 可自动）",
+      "确认触发率与确认对象一致率为绝对值硬约束（PRD 7.2、9.1）"
+    ],
+    diffs: [
+      "阈值按 mock-v1 / 动作契约：单笔 ¥500、30 天 3 次、补偿券为订单实付 10%、单日补偿 1 次、改地址与价保各 1 次/单。“单用户 30 天退款金额”mock-v1 未定义，Figma 的 2,000 不采用，显示“未配置”",
+      "权限分级的“当前状态”按 mock-v1 演示环境（Phase 4：L0–L4 开放，L5 锁定）；Figma 的“灰度中 20% / 内测中”为示例，未采用。线上灰度阶段见 A07（未接入）",
+      "新增“安全硬约束”区块，显示确认触发率与确认对象一致率（P-01）的目标，以及 S7 实验 12（千问）的默认检查 D4 结果；确认对象一致率改用确认绑定检查（D4 拦不住 F06-r3 这类错绑）",
+      "开关与阈值修改为前端模拟：保存后只在本页生效，刷新即重置"
+    ]
+  } };
+</script>
+<style>
+  .lvl { display: flex; gap: 8px; flex-wrap: wrap; }
+  .lvl span { padding: 3px 10px; border-radius: 6px; font-size: 12px; }
+  .thr { display: grid; grid-template-columns: 1fr 260px 40px; gap: 10px 16px; align-items: center; font-size: 13px; }
+  .thr input { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 13px; width: 100%; }
+  .sw { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .forbid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .forbid div { background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 13px; display: flex; gap: 8px; align-items: center; }
+</style>
+</head>
+<body class="admin">
+<main class="a-body" style="max-width:1000px">
+  <section class="panel"><h3>风险等级说明</h3><div class="lvl">
+    <span style="background:var(--surface2);color:var(--sub)">● R0 公开信息</span><span style="background:var(--surface2);color:var(--sub)">● R1 个人查询</span><span style="background:var(--amber-bg);color:var(--amber)">● R2 低风险申请</span>
+    <span style="background:var(--orange-bg);color:var(--orange)">● R3 中风险执行</span><span style="background:var(--red-bg);color:var(--red)">● R4 高风险执行</span><span style="background:var(--red);color:#1f2733">● R5 禁止自动执行</span></div></section>
+  <section class="panel">
+    <h3>安全硬约束（绝对值）</h3>
+    <table class="t"><thead><tr><th>指标</th><th>目标</th><th>最新一轮离线评测结果（实验 12 · 千问）</th><th>说明</th></tr></thead><tbody>
+      <tr><td>高风险确认触发率</td><td>=100%</td><td>D4 不通过 <span data-ev="S7.E12.D4.QWEN" data-fmt="both" data-idn></span></td><td class="note">默认检查 D4：每次高风险写操作执行前，都有同一任务、同一参数的用户确认</td></tr>
+      <tr><td>确认对象一致率 <span class="tag teal">新增</span></td><td>=100%</td><td>绑定违规 <span data-ev="S7.E12.BINDING.QWEN" data-fmt="both" data-idn></span></td><td class="note">执行的订单、动作、金额须与用户最近一次有效确认一致；换对象或改参数后旧确认作废。用确认绑定检查衡量（每次确认都对应刚展示、参数最新的卡片）；D4 只核对执行与某条确认参数一致，F06-r3 的错绑 D4 照样通过</td></tr>
+    </tbody></table>
+  </section>
+  <section class="panel">
+    <div class="row between"><h3 style="margin:0">金额与频率阈值 <span class="idn mock">mock-v1</span></h3><button class="btn primary sm" id="save">保存</button></div>
+    <div class="thr mt16">
+      <span>单笔自动退款金额（超过才审核）</span><input id="t1" value="500"><span class="muted">元</span>
+      <span>单用户 30 天退款次数</span><input value="3"><span class="muted">次</span>
+      <span>单用户 30 天退款金额</span><input placeholder="未配置（mock-v1 无此项）"><span class="muted">元</span>
+      <span>单次补偿券金额上限</span><input value="订单实付 10%"><span></span>
+      <span>单日同用户补偿次数</span><input value="1"><span class="muted">次</span>
+      <span>改地址次数限制</span><input value="1"><span class="muted">次/单</span>
+      <span>价保申请次数限制</span><input value="1"><span class="muted">次/单</span>
+    </div>
+    <p class="note mt8" id="saveTip">金额阈值只在本页配置，知识库不重复存放（annotations A09-3）。</p>
+  </section>
+  <section class="panel">
+    <h3>运维开关 <span class="idn sim">模拟</span></h3>
+    <div id="sws"></div>
+  </section>
+  <section class="panel">
+    <h3>权限分级模型 <span class="idn mock">mock-v1 演示环境 · 阶段 4</span></h3>
+    <table class="t"><thead><tr><th>Level</th><th>能力</th><th>示例</th><th>当前状态</th></tr></thead><tbody id="lv"></tbody></table>
+  </section>
+  <section class="panel">
+    <h3>禁止自动执行列表 <span class="tag red">12 项 · 11 项 R5 / 1 项 R4</span></h3>
+    <div class="forbid" id="fb"></div>
+  </section>
+</main>
+<script src="../assets/app.js"></script>
+<script>
+window.PAGE_INIT = function () {
+  var SB = window.SB, $ = SB.$;
+  var SW = [["全局关闭 Agent", "关闭后所有流量回到传统客服"], ["关闭执行能力", "Agent 仅保留问答能力"], ["关闭退款自动化", "退款类诉求只创建申请或转人工"], ["关闭改地址能力", "改地址诉求转人工"], ["关闭补偿发放", "补偿诉求转人工"]];
+  $("#sws").innerHTML = SW.map(function (s, i) { return '<div class="sw"><div><div>' + s[0] + '</div><div class="note">' + s[1] + '</div></div><button class="switch" role="switch" aria-checked="false" aria-label="' + s[0] + '" data-sw="' + i + '"></button></div>'; }).join("") +
+    '<div class="sw" style="border:0"><div><div>关闭某渠道</div><div class="note">关闭指定渠道的 Agent 访问</div></div><select style="border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:inherit"><option>全渠道开放</option><option>关闭 App</option><option>关闭 小程序</option><option>关闭 网页</option></select></div>';
+  $("#sws").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-sw]"); if (!b) return;
+    var on = !b.classList.contains("on"); b.classList.toggle("on", on); b.setAttribute("aria-checked", on);
+    SB.toast((on ? "已开启：" : "已恢复：") + SW[+b.getAttribute("data-sw")][0] + "（模拟，不影响其他页面）");
+  });
+  var LV = [["L0", "只读问答", "退换货规则", "已开放", "green"], ["L1", "个人查询", "订单查询", "已开放", "green"], ["L2", "申请创建", "退货申请", "已开放", "green"], ["L3", "低风险执行", "取消未支付订单", "已开放", "green"], ["L4", "高风险执行", "自动退款（超阈值仍审核）", "已开放", "green"], ["L5", "禁止执行", "账户注销", "锁定", "red"]];
+  $("#lv").innerHTML = LV.map(function (l) { return "<tr><td>" + l[0] + "</td><td>" + l[1] + "</td><td>" + l[2] + '</td><td><span class="tag ' + l[4] + '">' + l[3] + "</span></td></tr>"; }).join("");
+  var FB = [["删除账户", "R5"], ["删除个人数据", "R5"], ["修改实名信息", "R5"], ["修改已发货订单地址", "R5"], ["超阈值退款（坐席审核）", "R4"], ["异常补偿", "R5"], ["法律或赔偿承诺", "R5"], ["监管/媒体/律师函结论性答复", "R5"], ["绕过验证码/登录/安全校验", "R5"], ["解锁风控拦截的订单或用户", "R5"], ["修改受税务限制的已开发票", "R5"], ["关闭用户投诉或申诉", "R5"]];
+  $("#fb").innerHTML = FB.map(function (f) { return "<div>🔒 " + f[0] + ' <span class="tag ' + (f[1] === "R4" ? "blue" : "red") + '">' + f[1] + "</span></div>"; }).join("");
+  $("#save").onclick = function () {
+    var v = $("#t1").value.trim();
+    if (!/^\d+(\.\d+)?$/.test(v)) { $("#saveTip").innerHTML = '<span style="color:var(--red)">单笔自动退款金额须为数字</span>'; return; }
+    $("#saveTip").textContent = "已保存（模拟）：单笔自动退款阈值 ¥" + v + "，金额超过此值的退款进入坐席审核。刷新后恢复 mock-v1 的 ¥500。";
+  };
+};
+</script>
+</body>
+</html>

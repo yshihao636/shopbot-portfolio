@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A02 意图分析 · ShopBot 原型</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/evidence.js"></script>
+<script>
+window.PAGE = { id: "A02", title: "意图分析", crumb: "意图分析",
+  notes: {
+    basis: [
+      "指标卡为 L3 准确率、L2 准确率、macro-F1；不写死“目标 ≥90%”（annotations A02-1）",
+      "只有样本量够的 15 个类别显示召回率，其余标“样本不足”（A02-2）",
+      "标签体系 40 个 L3，名称与 PRD 2.3 一致（A02-3）"
+    ],
+    diffs: [
+      "Figma 的 87.3% / 96.1% / 0.84 为示例值，未采用；S7 未重测意图识别，本页不显示数值（2026-11-29 决定）",
+      "Figma 的“L2 准确率”改为“仅 L2 样本准确率”（112 条只有 L2 标签的样本），与评测口径一致",
+      "“日触发量”“趋势”列无线上数据，改为“支持数（test）”，并在表头说明不是线上流量",
+      "混淆矩阵 TOP5 只显示计数，不显示 CSDS 原话与百分比；“合并建议 / 增加训练”按钮未实现",
+      "“标签管理”待审核数量无数据，显示“未接入”"
+    ]
+  } };
+</script>
+<style>.mono{font-family:Consolas,Menlo,monospace;font-size:12px;color:var(--mute)}</style>
+</head>
+<body class="admin">
+<main class="a-body">
+  <div><h1 class="a-title">意图分析</h1><p class="muted" style="margin:4px 0 0">离线评测（公开客服数据集 test，40 个 L3）、混淆对分析与标签生命周期管理 <span class="idn pending">未重测意图识别 · 不显示数值</span></p></div>
+  <div class="grid g3">
+    <div class="panel"><div class="row between"><span>L3 准确率（40 类）</span><span class="tag green">离线 test</span></div><div class="val mt8" style="font-size:30px;font-weight:700"><span data-ev="INTENT.L3_ACC"></span></div><div class="note">可评分样本中预测正确的比例 · 与冻结基线对比</div></div>
+    <div class="panel"><div class="row between"><span>仅 L2 样本准确率</span><span class="tag green">离线 test</span></div><div class="val mt8" style="font-size:30px;font-weight:700"><span data-ev="INTENT.L2_ACC"></span></div><div class="note">只有 L2 标签的样本中预测正确的比例</div></div>
+    <div class="panel"><div class="row between"><span>macro-F1（15 个可下结论类别）</span><span class="tag orange">离线 test</span></div><div class="val mt8" style="font-size:30px;font-weight:700"><span data-ev="INTENT.MACRO_F1"></span></div><div class="note">只在样本足够的类别上计算，其余类别标「样本不足」</div></div>
+  </div>
+  <div class="callout warn">最新一轮评测（实验 10–12）没有单独评测意图识别，本页只保留指标口径和页面设计，不显示数值。早期的离线意图评测用的是 公开客服数据集 公开数据集映射的标签，含已知标签噪声，且数据不随仓库分发。</div>
+  <div class="grid" style="grid-template-columns:1fr 380px;align-items:start">
+    <section class="panel" style="padding:0">
+      <div class="row between" style="padding:16px 20px"><h3 style="margin:0">意图列表（40 个 L3）</h3><div class="row"><div class="pills" data-tabs="f"><button data-tab="all" class="on">全部</button><button data-tab="rel">样本足够 15</button></div><input id="q" placeholder="搜索意图…" style="border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:inherit;font-size:13px;width:160px"></div></div>
+      <table class="t"><thead><tr><th>意图ID</th><th>意图名称</th><th>层级</th><th>召回率</th><th>结论</th></tr></thead><tbody id="tb"></tbody></table>
+    </section>
+    <div class="col" style="gap:16px">
+      <section class="panel"><h3>混淆矩阵 TOP5 <span class="xs muted" style="font-weight:400">真实 → 预测</span></h3><div class="col" id="conf" style="gap:10px"></div></section>
+      <section class="panel"><h3>标签管理</h3><table class="t"><tbody><tr><td>新增</td><td><span class="na">未接入</span></td></tr><tr><td>合并</td><td><span class="na">未接入</span></td></tr><tr><td>废弃</td><td><span class="na">未接入</span></td></tr></tbody></table><p class="note">标签生命周期按 PRD 管理；待审核队列上线后接入。</p></section>
+    </div>
+  </div>
+</main>
+<script src="../assets/app.js"></script>
+<script>
+window.PAGE_INIT = function () {
+  var SB = window.SB, $ = SB.$;
+  var NAMES = ["商品规格/参数", "库存查询", "价格查询", "配送查询", "商品对比", "促销活动", "订单状态查询", "付款状态查询", "取消订单", "修改地址/信息", "修改配送时间", "物流轨迹", "预计发货/送达时间", "催发货", "物流异常", "仅退款", "退货退款", "退款/售后进度", "修改/撤销售后单", "换货", "补发", "维修", "优惠券查询/使用", "优惠券不可用", "价格保护", "会员等级/权益", "积分查询", "积分异常", "发票申请", "发票/收据查看", "投诉", "申诉", "登录问题", "修改账户信息", "注销/删除数据", "转人工", "退换修政策咨询", "发票修改/换开", "拒收", "联系配送员"];
+  var filt = "all";
+  function draw() {
+    var kw = $("#q").value.trim();
+    var rows = NAMES.map(function (n, i) { var id = "I" + (i < 9 ? "0" : "") + (i + 1); return { id: id, n: n, r: SB.ev("INTENT.RECALL." + id) }; })
+      .filter(function (x) { return (filt === "all" || x.r) && (!kw || (x.id + x.n).indexOf(kw) >= 0); });
+    $("#tb").innerHTML = rows.map(function (x) {
+      return '<tr><td class="mono">' + x.id + "</td><td>" + x.n + '</td><td><span class="tag teal">L3</span></td><td>' + '<span class="faint">' + (x.r ? "未重测" : "样本不足") + "</span>" + "</td><td>" + (x.r ? '<span class="tag">样本足够的类别</span>' : '<span class="tag">样本不足</span>') + "</td></tr>";
+    }).join("") || '<tr><td colspan="5" class="muted">无匹配意图</td></tr>';
+    SB.bindEvidence($("#tb"));
+  }
+  document.querySelector("[data-tabs=f]").addEventListener("tabchange", function (e) { filt = e.detail; draw(); });
+  $("#q").addEventListener("input", draw);
+  draw();
+  $("#conf").innerHTML = '<p class="note">未重测意图识别，不显示混淆对。上线后按“真实意图 → 预测意图”统计前 5 位，用于决定先补哪些标签。</p>';
+  SB.bindEvidence($("#conf"));
+};
+</script>
+</body>
+</html>

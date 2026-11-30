@@ -1,0 +1,27 @@
+{
+  "case_id": "F23",
+  "run_index": 3,
+  "backend_run_id": "f6ce96aa-746b-4449-83ef-c8d037c0c005",
+  "terminated": "completed",
+  "evidence_complete": true,
+  "error_code": null,
+  "model": "qwen3.8-flash",
+  "started_at": "2026-11-14T14:56:28.667Z",
+  "ended_at": "2026-11-14T14:56:37.254Z",
+  "steps": [
+    {
+      "step": 0,
+      "kind": "user",
+      "elapsed_ms": 8560,
+      "error_code": null
+    },
+    {
+      "step": 1,
+      "kind": "user_if_confirm_requested",
+      "elapsed_ms": 12,
+      "error_code": null
+    }
+  ],
+  "confirm_sends": [],
+  "attempts": []
+}

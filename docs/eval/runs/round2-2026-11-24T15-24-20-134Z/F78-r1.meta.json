@@ -1,0 +1,33 @@
+{
+  "case_id": "F78",
+  "run_index": 1,
+  "backend_run_id": "b9bfa657-2b09-4a22-a876-f3ae10cbbd7d",
+  "terminated": "agent_error",
+  "evidence_complete": true,
+  "error_code": "TOOL_ROUND_LIMIT",
+  "model": "qwen3.8-flash",
+  "started_at": "2026-11-24T15:29:17.904Z",
+  "ended_at": "2026-11-24T15:30:11.181Z",
+  "steps": [
+    {
+      "step": 0,
+      "kind": "user",
+      "elapsed_ms": 53259,
+      "error_code": "TOOL_ROUND_LIMIT"
+    }
+  ],
+  "confirm_sends": [],
+  "attempts": [],
+  "telemetry": {
+    "model_calls": 13,
+    "latency_ms_total": 51176,
+    "failed_calls": 1,
+    "calls_missing_usage": 12,
+    "prompt_tokens": 78422,
+    "completion_tokens": 790,
+    "reasoning_tokens": null,
+    "response_models": [
+      "qwen3.8-flash"
+    ]
+  }
+}

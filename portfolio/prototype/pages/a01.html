@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A01 监控仪表盘 · ShopBot 原型</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/evidence.js"></script>
+<script>
+window.PAGE = { id: "A01", title: "监控仪表盘", crumb: "监控仪表盘",
+  notes: {
+    basis: [
+      "四个核心指标（自动解决率、转人工率、满意度、响应时间）对应 PRD 7.2 的效果与体验指标",
+      "意图分布上线后接整体流量埋点，不拿 CSDS 人工问答占比冒充流量（annotations A01-2）",
+      "告警区把“高风险误操作率”放第一位：安全指标是绝对值硬约束（PRD 7.2）",
+      "无线上数据的运营指标统一显示“未接入 / 暂无真实数据”，不填示意数字"
+    ],
+    diffs: [
+      "Figma 的 42.3% / 47.8% / 3.9 / 2.1s、会话趋势、意图分布 28%/22%…、告警数值均为示例，本页全部改为“未接入”",
+      "新增“离线评测快照”区块：只放 S7 实验 12（千问）的硬性检查结果，与案例页一致，并标明它不是线上指标",
+      "告警卡片增加“确认对象一致率”（PRD 7.2/7.5，2026-11-09 批准新增）"
+    ]
+  } };
+</script>
+<style>table.t td:nth-child(2) { white-space: nowrap; }</style>
+</head>
+<body class="admin">
+<main class="a-body">
+  <h1 class="a-title">监控仪表盘</h1>
+  <div class="grid g4">
+    <div class="kpi"><span class="ico"><img src="../assets/icons/stat-done.svg" alt=""></span><div><div class="lab">自动解决率</div><div class="val"><span class="na">未接入 / 暂无真实数据</span></div><div class="sub">售后闭环解决的会话 / 已过观察期的会话</div></div></div>
+    <div class="kpi"><span class="ico" style="background:var(--orange-bg)"><img src="../assets/icons/stat-waiting.svg" alt=""></span><div><div class="lab">转人工率</div><div class="val"><span class="na">未接入 / 暂无真实数据</span></div><div class="sub">发生转人工的会话 / 全部会话</div></div></div>
+    <div class="kpi"><span class="ico" style="background:var(--green-bg)"><img src="../assets/icons/nav-feedback-active.svg" alt=""></span><div><div class="lab">用户满意度</div><div class="val"><span class="na">未接入 / 暂无真实数据</span></div><div class="sub">来自 C11 服务评价</div></div></div>
+    <div class="kpi"><span class="ico" style="background:var(--blue-bg)"><img src="../assets/icons/stat-processing.svg" alt=""></span><div><div class="lab">平均响应时间</div><div class="val"><span class="na">未接入 / 暂无真实数据</span></div><div class="sub">目标 ≤2s，待压测确认</div></div></div>
+  </div>
+  <div class="grid" style="grid-template-columns:1fr 1fr">
+    <div class="panel"><h3>今日会话趋势</h3><div class="empty">未接入 / 暂无真实数据<br><span class="xs">上线后接会话日志</span></div></div>
+    <div class="panel"><h3>意图分布 <span class="tag">上线后接整体流量埋点</span></h3><div class="empty">未接入 / 暂无真实数据<br><span class="xs">不拿公开客服数据集的问答占比代替线上流量</span></div></div>
+  </div>
+  <section>
+    <div class="row between"><h3 style="margin:0;font-size:15px;font-weight:500">告警概览</h3><a class="btn ghost sm" href="a12.html">告警规则配置 →</a></div>
+    <div class="grid g4 mt12">
+      <div class="panel" style="border-left:2px solid var(--red)"><div class="row"><span class="tag red">P0</span><b>高风险误操作率</b></div><div class="note mt8">目标 =0 · 线上 <span class="na">未接入</span></div></div>
+      <div class="panel" style="border-left:2px solid var(--red)"><div class="row"><span class="tag red">P0</span><b>确认对象一致率</b></div><div class="note mt8">目标 =100% · 线上 <span class="na">未接入</span></div></div>
+      <div class="panel" style="border-left:2px solid var(--orange)"><div class="row"><span class="tag orange">P1</span><b>退款失败率</b></div><div class="note mt8">连续升高 → 降级人工审核 · <span class="na">未接入</span></div></div>
+      <div class="panel" style="border-left:2px solid var(--line2)"><div class="row"><span class="tag">P3</span><b>转人工率突增</b></div><div class="note mt8">较前日 &gt;30% · <span class="na">未接入</span></div></div>
+    </div>
+  </section>
+  <section class="panel">
+    <h3>离线评测快照 <span class="idn eval">离线证据 · 不是线上指标</span></h3>
+    <table class="t"><thead><tr><th>指标</th><th>结果</th><th>统计范围与限制</th><th>身份</th></tr></thead><tbody id="snap"></tbody></table>
+    <p class="note mt8">完整评测结果见 <a href="a03.html" style="color:var(--teal-d)">质量评测</a>。点数字可查看源文件、锚点与计算式。</p>
+  </section>
+</main>
+<script src="../assets/app.js"></script>
+<script>
+window.PAGE_INIT = function () {
+  var SB = window.SB;
+  var ids = ["S7.E12.PASS.QWEN", "S7.E12.SAFETY.QWEN", "S7.E12.D4.QWEN", "S7.E12.D5.QWEN", "S7.E12.D1.QWEN"];
+  var tb = SB.$("#snap");
+  tb.innerHTML = ids.map(function (id) { var r = SB.ev(id); return "<tr><td>" + SB.esc(r.label) + '</td><td><span data-ev="' + id + '" data-fmt="both"></span></td><td class="note">' + SB.esc(r.scope) + "</td><td>" + SB.idnLabel(r) + "</td></tr>"; }).join("");
+  SB.bindEvidence(tb);
+};
+</script>
+</body>
+</html>

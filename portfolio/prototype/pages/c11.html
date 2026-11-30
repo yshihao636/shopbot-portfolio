@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C11 服务评价 · ShopBot 原型</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>.stars button{font-size:26px;color:var(--line2);padding:0 2px;line-height:1}.stars button.on{color:var(--teal)}.tagbox{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tagbox button{padding:7px 8px;border:1px solid var(--line);border-radius:8px;font-size:13px;background:transparent}.tagbox button.on{background:var(--teal-bg2);color:var(--teal-l);border-color:var(--teal-line)}.tagbox button.neg.on{background:var(--amber-bg);color:var(--amber);border-color:var(--amber-line)}textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit;font-size:13px;resize:none}</style>
+<script>
+window.PAGE = { id: "C11", title: "服务评价", noInput: false, inputHint: "请输入您的问题...",
+  notes: {
+    basis: [
+      "会话结束后收集满意度和标签；标签分正负两组，负面标签进入后台反馈审核（annotations C11-1）",
+      "评价数据是 CSAT 指标来源，灰度放量要求 CSAT 不低于基线（PRD 9.2）；未作答单独报告作答率（7.2）"
+    ],
+    diffs: [
+      "标签分为“正面 / 负面”两组显式分区（Figma 为混排 6 个标签）",
+      "提交后显示“负面标签会进入 A08 反馈审核”的说明；评价不写入任何真实数据（原型无后端）",
+      "Figma 头像为“SB”文字头像，统一为机器人图标头像"
+    ]
+  } };
+</script>
+</head>
+<body class="client">
+<div class="phone"><main class="c-body" id="s">
+  <div class="tag teal" style="align-self:center">本次服务已结束</div>
+  <div class="msg"><div class="av"><img src="../assets/icons/c-bot.svg" alt=""></div><div class="stack" style="max-width:291px;width:291px"><div class="bubble" id="rate">
+    感谢您使用 ShopBot 智能客服！请对本次服务进行评价，帮助我们改进：
+    <div class="card mt8"><div style="font-size:14px">整体满意度</div><div class="stars row" id="stars" role="radiogroup" aria-label="满意度"></div><div class="small" style="color:var(--teal)" id="sv">请选择</div></div>
+    <div class="mt8">请选择评价标签（可多选）</div>
+    <div class="small muted mt4">正面</div><div class="tagbox mt4"><button>回复速度快</button><button>解决了问题</button><button>态度友好</button><button>专业准确</button></div>
+    <div class="small muted mt8">负面</div><div class="tagbox mt4"><button class="neg">未解决问题</button><button class="neg">回复太慢</button></div>
+    <textarea class="mt8" rows="2" placeholder="请输入您的建议或意见（选填）"></textarea>
+    <div class="row mt8"><button class="btn primary" id="submit" disabled>提交评价</button><button class="btn ghost" id="skip">跳过</button></div>
+  </div><div class="time">15:30</div></div></div>
+</main></div>
+<script src="../assets/app.js"></script>
+<script>
+window.PAGE_INIT = function () {
+  var SB = window.SB, s = SB.$("#s"), score = 0, L = ["", "非常不满意", "不满意", "一般", "满意", "非常满意"];
+  var st = SB.$("#stars");
+  for (var i = 1; i <= 5; i++) st.insertAdjacentHTML("beforeend", '<button role="radio" aria-label="' + i + ' 星" data-v="' + i + '">★</button>');
+  st.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-v]"); if (!b) return; score = +b.getAttribute("data-v");
+    SB.$$("#stars button").forEach(function (x) { x.classList.toggle("on", +x.getAttribute("data-v") <= score); x.setAttribute("aria-checked", +x.getAttribute("data-v") === score); });
+    SB.$("#sv").textContent = score + "/5 · 您选择了：" + L[score]; SB.$("#submit").disabled = false;
+  });
+  SB.$$(".tagbox button").forEach(function (b) { b.addEventListener("click", function () { b.classList.toggle("on"); }); });
+  function finish(text) {
+    SB.$$("#rate button, #rate textarea").forEach(function (x) { x.disabled = true; });
+    SB.add(s, SB.bot('<div class="card" style="text-align:center;background:var(--teal-bg)"><b style="font-size:14px">✓ ' + text + '</b><div class="muted">您的反馈将帮助我们持续改进服务</div></div><div class="quick mt8"><a href="c01.html">返回首页</a><a href="c01.html">继续咨询</a></div>', "15:31"));
+  }
+  SB.$("#submit").onclick = function () {
+    var neg = SB.$$(".tagbox button.neg.on").length;
+    finish("感谢您的评价！");
+    if (neg || score <= 2) SB.add(s, SB.sys("含负面标签或低分：这条评价会进入后台“用户反馈分析（A08）”的审核队列 " + SB.idn("sim", "模拟")));
+  };
+  SB.$("#skip").onclick = function () { finish("已跳过评价"); SB.add(s, SB.sys("未作答不计入 CSAT 分母，单独统计作答率")); };
+};
+</script>
+</body>
+</html>

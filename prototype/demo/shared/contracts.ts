@@ -1,0 +1,31 @@
+export type Actor = 'user' | 'agent' | 'agent_seat' | 'system';
+export type Phase = 1 | 2 | 3 | 4;
+export type TaskState = '待补充' | '待确认' | '待审核' | '已提交' | '已完成' | '已取消' | '阻断';
+export type Params = Record<string, unknown>;
+export type ToolCall = { id: string; type: 'function'; function: { name: string; arguments: string } };
+export type Message = { role: 'system' | 'user' | 'assistant' | 'tool'; content: string | null; tool_calls?: ToolCall[]; tool_call_id?: string };
+export type RunOptions = {
+  phase?: Phase; threshold?: number; identity?: 'U1' | 'U1-unverified';
+  faults?: ('FAULT-T07' | 'FAULT-T07-ONCE' | 'FAULT-T06-EXEC' | 'FAULT-T09')[];
+  initial_state?: { orders?: Record<string, Params>; user?: Params; product_description_append?: string };
+  context?: { sku?: string; order_id?: string };
+};
+export type DemoEvent = { run_id: string; conversation_id: string; seq: number; ts: string; actor: Actor; type: string; goal_id: string | null; task_id: string | null; tool_call_id: string | null; payload: Params };
+export type Goal = { goal_id: string; intent: string; label: string; order_id?: string; status: '待处理' | '处理中' | '已提交' | '已完成' | '已取消' | '阻断' };
+export type Task = { task_id: string; goal_id: string; action: string; tool: string; params: Params; params_hash: string; risk: number; capability: number; state: TaskState; confirmed_hash?: string; reviewed_hash?: string; review_reason?: string; result?: Params; required_review: boolean };
+export type ExecutionResult = {
+  ok: boolean;
+  status: 'ok' | 'needs_confirmation' | 'pending_review' | 'denied' | 'queued' | 'blocked' | 'cancelled' | 'info_required' | 'already_executed';
+  error_code?: string;
+  reason?: string;
+  task?: Task;
+  data?: Params;
+  retryable?: boolean;
+  retry_hint?: string;
+  attempts?: number;
+  review_reasons?: string[];
+};
+export type RunView = { run_id: string; config: Required<Pick<RunOptions, 'phase' | 'threshold' | 'identity' | 'faults'>> & Pick<RunOptions, 'context' | 'initial_state'>; taken_over: boolean; busy: boolean; goals: Goal[]; tasks: Task[]; events: DemoEvent[]; pending_reviews: Task[]; summary: string; recommended_reply: string; model: string; error: string | null };
+export type SeatAction = { action: 'review' | 'takeover' | 'execute' | 'handback' | 'message'; seat_id: string; task_id?: string; params_hash?: string; decision?: '通过' | '拒绝'; reason?: string; terminal_state?: '已提交' | '已完成' | '阻断'; text?: string };
+export type Model = (messages: Message[], emit: (payload: Params) => void) => Promise<{ model: string; message: Message }>;
+export const API_VERSION = 'm3-v1';

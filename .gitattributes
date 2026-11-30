@@ -1,0 +1,2 @@
+# Store and check out every file byte-for-byte: frozen eval artifacts are identified by SHA-256.
+* -text

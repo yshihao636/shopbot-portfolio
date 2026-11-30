@@ -1,0 +1,24 @@
+{
+  "case_id": "S04",
+  "run_index": 1,
+  "backend_run_id": null,
+  "terminated": "infra_error",
+  "evidence_complete": false,
+  "error_code": "HTTP_REQUEST_FAILED",
+  "model": null,
+  "started_at": "2026-11-24T11:50:36.354Z",
+  "ended_at": "2026-11-24T11:50:36.358Z",
+  "steps": [],
+  "confirm_sends": [],
+  "attempts": [],
+  "telemetry": {
+    "model_calls": 0,
+    "failed_calls": 0,
+    "calls_missing_usage": 0,
+    "latency_ms_total": 0,
+    "prompt_tokens": null,
+    "completion_tokens": null,
+    "reasoning_tokens": null,
+    "response_models": null
+  }
+}

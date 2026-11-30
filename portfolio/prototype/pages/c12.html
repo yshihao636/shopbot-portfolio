@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C12 异常状态 · ShopBot 原型</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>.err{border-radius:12px;padding:12px;text-align:center;font-size:12px;display:flex;flex-direction:column;gap:6px;align-items:center}.err b{font-size:14px}.err.net{background:var(--red-bg)}.err.net b{color:var(--red)}.err.q{background:var(--orange-bg)}.err.q b{color:var(--orange)}.err.m{background:var(--amber-bg)}.err.m b{color:var(--amber)}.ok{background:var(--green-bg)!important}.ok b{color:var(--green)!important}</style>
+<script>
+window.PAGE = { id: "C12", title: "异常状态", inputHint: "暂时无法发送",
+  notes: {
+    basis: [
+      "五类异常各有出口：断网可重连，超时可先描述问题，排队可留言，非服务时间可预约回电，系统维护可设置恢复提醒（annotations C12-1）",
+      "超时统一为工具调用超过 5 秒（PRD 3.5；mock-v1 FAULT-T07）",
+      "工具出错时说明失败并换路径，不把失败说成成功（PRD 8.1、8.2）"
+    ],
+    diffs: [
+      "超时卡片引用 mock-v1 故障覆盖 FAULT-T07（物流查询 5 秒超时）；Figma 写“订单系统响应超时”",
+      "排队人数、服务时间、维护时段为前端模拟值，标“模拟”；Figma 的“前方排队 28 人”“22:35”等示例值不作为事实",
+      "各按钮点击后给出可观察结果（重连成功、重试仍超时、留言已记录等），Figma 为静态"
+    ]
+  } };
+</script>
+</head>
+<body class="client">
+<div class="phone"><main class="c-body" id="s">
+  <div class="err net" id="net"><b>⚠ 网络连接异常</b><div>与服务器的连接已断开，请检查网络后重试</div><button class="btn primary sm" id="reconnect">重新连接</button></div>
+  <div class="msg"><div class="av"><img src="../assets/icons/c-bot.svg" alt=""></div><div class="stack"><div class="bubble">正在为您查询物流信息…
+    <div class="card white mt8" style="border-color:var(--amber-line)" id="to"><b style="color:var(--orange);font-size:14px">◷ 请求超时</b><div>物流查询响应超时（&gt;5s）。我不会猜测物流状态。</div><div class="muted">您可以先描述问题，我会尝试其他方式解决</div><div class="row"><button class="btn ghost sm" id="retry">重试</button><button class="btn ghost sm" id="desc">先描述问题</button></div><div>${idn}</div></div>
+  </div></div></div>
+  <div class="err q" id="queue"><b>👥 当前咨询人数较多</b><div>前方排队 28 人，预计等待 15 分钟 <span data-sim></span></div><div class="muted">您可以先留言，人工客服上线后会优先处理</div><div class="row"><button class="btn primary sm" id="leave">留言</button><button class="btn ghost sm" id="wait">继续等待</button></div></div>
+  <div class="msg"><div class="av"><img src="../assets/icons/c-bot.svg" alt=""></div><div class="stack"><div class="bubble">当前为非服务时间，部分功能可能受限。
+    <div class="card white mt8"><div class="kv"><b style="color:var(--ink)">人工客服服务时间</b><b class="num" style="color:var(--ink)">09:00 - 21:00</b></div><div class="kv"><span>当前时间</span><span>22:35 <span class="tag red">非服务时间</span> <span data-sim></span></span></div><div class="sep"></div>
+    <div><b>AI 自助服务</b><div class="muted">7x24 小时可用（查询、退款申请等）</div></div><div><b>人工客服</b><div class="muted">仅限服务时间内（投诉升级、特殊审核等）</div></div>
+    <div class="row"><a class="btn primary sm" href="c01.html">AI 自助服务</a><button class="btn ghost sm" id="callback">预约回电</button></div></div>
+  </div></div></div>
+  <div class="err m" id="mt"><b>🔧 系统维护中</b><div>客服系统正在进行例行维护（02:00-06:00），预计 3 小时后恢复 <span data-sim></span></div><button class="btn ghost sm" id="remind">设置维护提醒</button></div>
+</main></div>
+<script src="../assets/app.js"></script>
+<script>
+window.PAGE_INIT = function () {
+  var SB = window.SB, $ = SB.$;
+  $("#to").innerHTML = $("#to").innerHTML.replace("${idn}", SB.idn("mock", "mock-v1 · FAULT-T07"));
+  SB.$$("[data-sim]").forEach(function (e) { e.outerHTML = SB.idn("sim", "模拟"); });
+  function done(el, title, text) { el.classList.add("ok"); el.innerHTML = "<b>" + title + "</b><div>" + text + "</div>"; }
+  $("#reconnect").onclick = function () { done($("#net"), "✓ 已重新连接", "会话已恢复，未发送的消息会重新发送"); };
+  var tries = 0;
+  $("#retry").onclick = function () { tries++; SB.toast("第 " + tries + " 次重试：物流查询仍超时（FAULT-T07）。不会编造物流状态"); };
+  $("#desc").onclick = function () {
+    $("#desc").disabled = true;
+    var s = $("#s");
+    s.insertBefore(SB.h(SB.bot("物流系统暂时查不到。您可以先说说遇到的情况，我会记录下来；如果需要，我可以为您创建物流调查工单（需要您确认），或转人工。", "22:36")), $("#queue"));
+  };
+  $("#leave").onclick = function () { done($("#queue"), "✓ 留言已记录", "人工客服上线后会优先处理并回复您"); };
+  $("#wait").onclick = function () { SB.toast("继续排队中，可随时留言"); };
+  $("#callback").onclick = function () { this.textContent = "已预约 09:00 后回电"; this.disabled = true; };
+  $("#remind").onclick = function () { done($("#mt"), "✓ 已设置恢复提醒", "维护结束后会通知您"); };
+};
+</script>
+</body>
+</html>

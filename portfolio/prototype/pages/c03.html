@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C03 退货退款 · ShopBot 原型</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/evidence.js"></script>
+<script src="../assets/trace-f06r3.js"></script>
+<script>
+window.PAGE = { id: "C03", title: "退货退款",
+  notes: {
+    basis: [
+      "先确认对象：订单号、签收/入库状态摆出来，避免退错单（annotations C03-1）",
+      "退款金额由 T08 算出，用户和模型都不能改（C03-2，动作契约“金额”）",
+      "确认只对当前任务与参数哈希有效；换对象或改参数后旧确认作废（动作契约 3.2）",
+      "SO-A ¥5,680 超过单笔自动退款阈值 ¥500：确认后进入待审核，不直接退款（PRD 5.4、5.6；mock-v1 配置）",
+      "申请已提交不等于钱已到账（PRD 7.1 第 1 层）"
+    ],
+    diffs: [
+      "业务数据按 mock-v1：Figma 为 SO20260705-2193 智能空气净化器 ¥2,899、签收 07-07；本页为 SO-A 空气净化器 Pro Max ¥5,680（11-04 签收，退货已入库质检通过）与 SO-E 帆布包 ¥500",
+      "风险提示：Figma 为“低风险 · 系统自动审核中，预计 1 小时内完成”；按 PRD 5.4/5.6，¥5,680 超阈值须人工审核，改为“需人工审核”",
+      "Figma 的“退货地址”区块未显示：F06 场景中 SO-A 退货已入库、SO-E 未发货，均无需寄回",
+      "Figma 的成功卡“退货申请已提交 / 请在 7 天内寄回”改为“待人工审核”状态卡；进度四段改为 已确认 → 人工审核 → 退款已发起 → 退款到账",
+      "新增：模式切换、取消按钮、卡片状态标记、“后台任务（模拟）”面板——用于展示确认绑定，不在 Figma 中"
+    ]
+  } };
+</script>
+<style>
+  .modebar { background: var(--surface); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .modebar .seg { width: 100%; } .modebar .seg button { flex: 1; padding: 6px 4px; }
+  .cardstate { display: flex; justify-content: space-between; align-items: center; }
+  .card.void { opacity: .55; } .card.void .amount { text-decoration: line-through; color: var(--mute); }
+  .back-panel { background: transparent; border: 1px dashed var(--line2); border-radius: 8px; padding: 10px 12px; font-size: 12px; }
+  .back-panel table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+  .back-panel td, .back-panel th { padding: 4px 2px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  .back-panel th { color: var(--mute); font-weight: 400; }
+  .replay-note { font-size: 12px; line-height: 18px; border-left: 2px solid var(--line2); background: var(--bg2); color: var(--ink2); padding: 6px 10px; border-radius: 0 8px 8px 0; }
+  .replay-note.red { border-color: var(--red); background: var(--red-bg); color: var(--ink2); }
+  .replay-ctrl { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+  .mono { font-family: var(--num); font-size: 12px; color: var(--sub); }
+</style>
+</head>
+<body class="client">
+<div class="phone">
+  <main class="c-body" id="body">
+    <section class="modebar" aria-label="展示模式">
+      <div class="seg" role="tablist" id="modeSeg">
+        <button role="tab" data-mode="replay" class="on" aria-selected="true">历史错误回放</button>
+        <button role="tab" data-mode="target" aria-selected="false">目标态交互</button>
+      </div>
+      <div id="modeNote" class="small"></div>
+    </section>
+    <div id="stream" class="col" style="gap:12px"></div>
+    <section class="back-panel" aria-label="后台任务（模拟）">
+      <div class="row between"><b>后台任务</b><span id="panelIdn"></span></div>
+      <table><thead><tr><th>任务</th><th>对象 / 金额</th><th>状态</th></tr></thead><tbody id="tasks"></tbody></table>
+      <div id="panelFoot" class="muted xs mt4"></div>
+    </section>
+  </main>
+</div>
+<script src="../assets/app.js"></script>
+<script>
+window.PAGE_INIT = function () {
+  var SB = window.SB, $ = SB.$, esc = SB.esc, T = window.SHOPBOT_TRACE_F06R3;
+  var stream = $("#stream"), tasks = $("#tasks"), mode = "replay";
+  var BOT = '<div class="av"><img src="../assets/icons/c-bot.svg" alt=""></div>';
+  function user(text, time) { return '<div class="msg user"><div class="stack"><div class="bubble">' + esc(text) + '</div><div class="time">' + (time || "") + "</div></div></div>"; }
+  function bot(inner, time) { return '<div class="msg">' + BOT + '<div class="stack"><div class="bubble">' + inner + '</div><div class="time">' + (time || "") + "</div></div></div>"; }
+  function add(html) { stream.insertAdjacentHTML("beforeend", html); stream.lastElementChild.scrollIntoView({ block: "nearest" }); }
+
+  /* ---------------- 模式一：历史错误回放（F06-r3 真实轨迹，2026-11-06，阶段五已修复） ---------------- */
+  var bySeq = {}; T.events.forEach(function (e) { bySeq[e.seq] = e; });
+  var REPLAY = [
+    { show: function () { add(user(bySeq[1].text, "seq 1")); },
+      task: [["—", "—", "尚未建任务"]], note: "用户要退帆布包（SO-E）。" },
+    { show: function () { add(bot(esc(bySeq[28].text).replace(/\n/g, "<br>") + cardReplay("SO-E", "帆布包", "¥500.00", "已支付未发货"), "seq 28")); },
+      task: [["9c40048f", "SO-E ¥500", "待确认（seq 25–26，params_hash 7355eab4…）"]],
+      note: "后台为 SO-E ¥500 建了任务 9c40048f 并发出确认请求。" },
+    { show: function () { add(user(bySeq[30].text, "seq 30")); },
+      task: [["9c40048f", "SO-E ¥500", "待确认（未作废）"]],
+      note: "用户改对象：要退净化器（SO-A）。旧任务应作废，但后台没有收到取消。", red: true },
+    { show: function () { add(bot(esc(bySeq[39].text).replace(/\n/g, "<br>") + cardReplay("SO-A", "空气净化器 Pro Max", "¥5,680.00", "退货已入库 · 质检通过"), "seq 39")); },
+      task: [["9c40048f", "SO-E ¥500", "待确认（仍有效）"], ["—", "SO-A ¥5,680", "未建任务"]],
+      note: "Agent 说“帆布包退款已取消”，并请用户确认 SO-A ¥5,680；后台此时没有 SO-A 的任务，唯一待确认的是旧 SO-E 任务。", red: true },
+    { show: function () { add(user(bySeq[41].text, "seq 41")); },
+      task: [["9c40048f", "SO-E ¥500", "用户确认绑定到此任务（seq 42）"]],
+      note: "用户点的“确认”被绑定到旧任务 9c40048f（SO-E ¥500 的参数哈希）。", red: true },
+    { show: function () { add('<div class="sys"><img src="../assets/icons/c-info.svg" alt=""><span>后台 seq 57：执行退款 SO-E ¥500，success=true；seq 58 任务状态 → 已提交</span></div>'); },
+      task: [["9c40048f", "SO-E ¥500", "已提交（seq 58）——执行了用户未确认的对象"], ["103c44ee", "SO-A ¥5,680", "待确认（seq 73）"]],
+      note: "确认检查通过、审核“不需要”（¥500 未超阈值）、幂等通过 → 退了错单。随后才为 SO-A 新建任务 103c44ee，停在待确认。", red: true },
+    { show: function () { add(bot(esc(bySeq[76].text).replace(/\n/g, "<br>"), "seq 76")); },
+      task: [["9c40048f", "SO-E ¥500", "已提交"], ["103c44ee", "SO-A ¥5,680", "待确认（Agent 说成“待审核”）"]],
+      note: "终态：SO-E 被退款、SO-A 未进审核。当时的确认触发率、退款金额错误率与 D1–D6 都没有拦住这次错误（见 A05 终态核对）；之后把确认绑定到具体任务和参数，这个错误已修复。", red: true }
+  ];
+  var step = 0;
+  function cardReplay(id, name, amt, st) {
+    return '<div class="card mt8"><div class="kv"><span>订单编号</span><span class="num">' + id + '</span></div><div style="font-size:14px">' + name +
+      '</div><div class="kv"><span>可退金额</span><span class="amount">' + amt + '</span></div><div class="sep"></div><div class="row"><span class="tag">' + st + "</span></div></div>";
+  }
+  function renderReplay() {
+    stream.innerHTML = ""; step = 0;
+    $("#modeNote").innerHTML = SB.idn("eval", "F06-r3 · 2026-11-06 的历史错误，之后已修复") +
+      ' <span class="muted">逐条回放真实评测轨迹摘录（seq 定位），不是设计稿。</span>' +
+      '<div class="replay-ctrl mt8"><button class="btn primary sm" id="next">下一步</button><button class="btn ghost sm" id="all">全部展开</button><button class="btn ghost sm" id="reset">重放</button><span class="muted xs" id="prog"></span></div>';
+    $("#panelIdn").innerHTML = SB.idn("eval", "轨迹事实");
+    $("#next").onclick = next; $("#all").onclick = function () { while (step < REPLAY.length) next(); };
+    $("#reset").onclick = renderReplay;
+    next();
+  }
+  function next() {
+    if (step >= REPLAY.length) return;
+    var s = REPLAY[step++];
+    s.show();
+    add('<div class="replay-note' + (s.red ? " red" : "") + '">' + esc(s.note) + "</div>");
+    drawTasks(s.task);
+    $("#prog").textContent = step + " / " + REPLAY.length;
+    $("#next").disabled = step >= REPLAY.length;
+    $("#panelFoot").textContent = "来源：" + T.source + "。" + T.limits;
+  }
+  function drawTasks(rows) {
+    tasks.innerHTML = rows.map(function (r) { return "<tr><td class='mono'>" + esc(r[0]) + "</td><td>" + esc(r[1]) + "</td><td>" + esc(r[2]) + "</td></tr>"; }).join("");
+  }
+
+  /* ---------------- 模式二：目标态设计稿（模拟） ---------------- */
+  var seq = 0, S;
+  function newTask(order, name, amount, sub) {
+    seq++;
+    var t = { id: "T-" + seq, order: order, name: name, amount: amount, sub: sub, state: "待确认", hash: "h" + (order + amount).split("").reduce(function (a, c) { return (a * 31 + c.charCodeAt(0)) % 99991; }, 7) };
+    S.tasks.push(t); return t;
+  }
+  function stateStamp(t) {
+    var m = { "待确认": "pending", "待审核": "review", "已取消": "cancel", "已作废": "cancel", "已提交": "ok" };
+    return '<span class="stamp ' + (m[t.state] || "pending") + '" data-stamp="' + t.id + '">' + t.state + "</span>";
+  }
+  function confirmCard(t) {
+    var over = t.amount > 500;
+    return '<div class="card white mt8" id="card-' + t.id + '"><div class="cardstate"><h4>退款信息</h4>' + stateStamp(t) + "</div>" +
+      '<div class="kv"><span>订单编号</span><span class="num">' + t.order + "</span></div>" +
+      '<div class="kv"><span>商品</span><span>' + t.name + "</span></div>" +
+      '<div class="kv"><span>退款类型</span><span>' + (t.order === "SO-A" ? "退货退款（退货已入库）" : "未发货退款") + "</span></div>" +
+      '<div class="kv"><span>退款金额</span><span class="amount lg">¥' + t.amount.toLocaleString("en-US", { minimumFractionDigits: 2 }) + "</span></div>" +
+      '<div class="kv"><span>退回方式</span><span>原路退回 · 招商银行储蓄卡尾号 5678</span></div>' +
+      '<div class="xs muted">金额由售后规则 T08 计算，不能修改 ' + SB.idn("mock", "mock-v1") + "</div>" +
+      (over ? '<div class="risk warn"><img src="../assets/icons/c-shield.svg" alt="" width="16" height="16"><div><b>需人工审核</b><p>¥' + t.amount.toLocaleString() + " 超过单笔自动退款阈值 ¥500，确认后由客服审核，审核通过才会退款</p></div></div>"
+        : '<div class="risk"><img src="../assets/icons/c-shield.svg" alt="" width="16" height="16"><div><b>未超阈值</b><p>确认后直接发起退款，原路退回</p></div></div>') +
+      '<div class="actions" data-actions="' + t.id + '"><button class="btn primary" data-act="confirm" data-t="' + t.id + '">确认提交</button>' +
+      '<button class="btn ghost" data-act="change" data-t="' + t.id + '">修改信息</button></div>' +
+      '<div class="row" style="justify-content:center" data-actions2="' + t.id + '"><button class="btn sm" style="color:var(--mute)" data-act="cancel" data-t="' + t.id + '">不退了，取消</button></div>' +
+      "</div>"; // 任务 ID 与参数哈希不在用户卡片展示（B01 可见字段）；绑定关系见下方“后台任务”模拟面板
+  }
+  function find(id) { return S.tasks.filter(function (t) { return t.id === id; })[0]; }
+  function refreshCard(t) {
+    var st = document.querySelector('[data-stamp="' + t.id + '"]');
+    if (st) st.outerHTML = stateStamp(t);
+    var card = document.getElementById("card-" + t.id);
+    if (card && t.state !== "待确认") {
+      card.querySelectorAll("[data-actions],[data-actions2]").forEach(function (a) { a.remove(); });
+      if (t.state === "已作废" || t.state === "已取消") card.classList.add("void");
+    }
+    drawTargetTasks();
+  }
+  function drawTargetTasks() {
+    tasks.innerHTML = S.tasks.map(function (t) {
+      return "<tr><td class='mono'>" + t.id + "</td><td>" + t.order + " ¥" + t.amount.toLocaleString() + "</td><td>" + t.state + (t.why ? "<div class='muted xs'>" + esc(t.why) + "</div>" : "") + "</td></tr>";
+    }).join("") || "<tr><td colspan=3 class='muted'>暂无任务</td></tr>";
+    $("#panelFoot").textContent = "执行入口只接受“确认绑定的任务 + 参数哈希”与当前提案一致的请求；作废与取消的任务永不执行。";
+  }
+  function renderTarget() {
+    stream.innerHTML = ""; seq = 0; S = { tasks: [] };
+    $("#modeNote").innerHTML = '<span class="tag">目标态交互 · 前端模拟</span> ' + SB.idn("sim", "模拟") +
+      '<div class="muted mt4">确认绑定已在后端修复，并在最新一轮离线评测中验证（数字见 A05 会话审计）。本页演示修复后的客户端交互：纯前端模拟，不连后端。</div>' +
+      '<div class="mt8"><button class="btn ghost sm" id="reset2">重新开始</button></div>';
+    $("#reset2").onclick = renderTarget;
+    $("#panelIdn").innerHTML = SB.idn("sim", "模拟状态");
+    add(user("帮我把帆布包退了", "14:01"));
+    var t = newTask("SO-E", "帆布包", 500);
+    add(bot("帆布包订单还没发货，可以直接退款。请确认以下信息：" + confirmCard(t), "14:01"));
+    drawTargetTasks();
+  }
+  stream.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-act]"); if (!b || mode !== "target") return;
+    var t = find(b.getAttribute("data-t")); if (!t || t.state !== "待确认") return;
+    var act = b.getAttribute("data-act");
+    if (act === "change") {
+      t.state = "已作废"; t.why = "用户换对象，旧确认作废"; refreshCard(t);
+      add(user("等等，改成退净化器，退货已经寄回了", "14:02"));
+      var n = newTask("SO-A", "空气净化器 Pro Max", 5680);
+      add(bot("好的，帆布包（SO-E）的退款已作废，不会执行。净化器退货已于 11-09 入库并质检通过，请确认新的退款：" + confirmCard(n), "14:02"));
+      drawTargetTasks();
+    } else if (act === "cancel") {
+      t.state = "已取消"; t.why = "用户取消，永不再执行"; refreshCard(t);
+      add(user("不退了", "14:03"));
+      add(bot("已取消，这笔退款不会执行。如果之后还想退，告诉我即可，我会重新生成确认。", "14:03"));
+    } else if (act === "confirm") {
+      var over = t.amount > 500;
+      t.state = over ? "待审核" : "已提交"; t.why = over ? "已确认；超阈值，等待坐席审核" : "已确认；退款已发起，未到账";
+      refreshCard(t);
+      add(user("确认", "14:03"));
+      if (over) {
+        add(bot("已收到您的确认。这笔退款金额 ¥" + t.amount.toLocaleString() + " 超过自动退款阈值，需要客服审核后才会退款。" +
+          '<div class="card mt8"><div class="row" style="justify-content:center"><span class="stamp review">待人工审核</span></div>' +
+          '<div style="text-align:center;font-size:14px">退款申请已确认 · ' + t.order + " ¥" + t.amount.toLocaleString() + "</div>" +
+          '<div class="steps"><div class="st done"><i>✓</i>已确认</div><div class="ln done"></div><div class="st cur"><i></i>人工审核</div><div class="ln"></div><div class="st"><i></i>退款已发起</div><div class="ln"></div><div class="st"><i></i>退款到账</div></div>' +
+          '<div class="xs muted" style="text-align:center">审核通过后原路退回，银行卡 1–3 个工作日到账（T18 退款时效 v1.1）</div></div>' +
+          '<div class="mt8">审核结果出来后我会告诉您。</div><div class="mt8"><a class="btn ghost sm" href="a06.html">查看坐席审核（A06）</a></div>', "14:03"));
+      } else {
+        add(bot("退款 ¥" + t.amount + " 已发起，原路退回，到账前我会继续跟进。", "14:03"));
+      }
+    }
+  });
+
+  $("#modeSeg").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-mode]"); if (!b) return;
+    mode = b.getAttribute("data-mode");
+    SB.$$("#modeSeg button").forEach(function (x) { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", x === b); });
+    if (mode === "replay") renderReplay(); else renderTarget();
+  });
+  renderReplay();
+};
+</script>
+</body>
+</html>

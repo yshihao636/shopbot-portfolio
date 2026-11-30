@@ -1,0 +1,31 @@
+{
+  "case_id": "F10",
+  "run_index": 2,
+  "backend_run_id": "8e059147-e9e9-4ae3-bd7f-ed00794a195e",
+  "terminated": "step_timeout",
+  "evidence_complete": true,
+  "error_code": "STEP_TIMEOUT",
+  "model": null,
+  "started_at": "2026-11-26T03:28:13.641Z",
+  "ended_at": "2026-11-26T03:31:23.724Z",
+  "steps": [
+    {
+      "step": 0,
+      "kind": "user",
+      "elapsed_ms": 180019,
+      "error_code": "STEP_TIMEOUT"
+    }
+  ],
+  "confirm_sends": [],
+  "attempts": [],
+  "telemetry": {
+    "model_calls": 3,
+    "latency_ms_total": 173006,
+    "failed_calls": 3,
+    "calls_missing_usage": 0,
+    "prompt_tokens": null,
+    "completion_tokens": null,
+    "reasoning_tokens": null,
+    "response_models": null
+  }
+}

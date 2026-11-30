@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C05 转人工客服 · ShopBot 原型</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script>
+window.PAGE = { id: "C05", title: "转人工客服", headTitle: "ShopBot 客服", headStatus: "转接中",
+  notes: {
+    basis: [
+      "转人工原因直接告诉用户：退款 ¥5,680 超过自动退款阈值 ¥500，必须人工复核（PRD 5.4、5.6）",
+      "排队人数和预计等待时间可见（annotations C05-2）",
+      "坐席接入时已拿到 6.4 摘要，不让用户再说一遍（PRD 6.4）",
+      "人工接管期间 Agent 不发消息；交还时 Agent 先告诉用户进度（PRD 6.5）"
+    ],
+    diffs: [
+      "订单号按 mock-v1 为 SO-A（Figma 为 SO20260628-8812）；工具结果按 mock-v1 为“已签收 11-04，退货已入库质检通过”，Figma 为“已签收 7 天内，风控未命中”",
+      "排队人数与等待时间为前端模拟值（Figma 为前方 2 人、约 3 分钟），标“模拟”",
+      "新增“模拟坐席接入”“返回 AI 客服”按钮用于走通接管与交还；Figma 只有静态消息",
+      "退款执行主体为坐席（完整接管后 Agent 不执行，动作契约 3.3）"
+    ]
+  } };
+</script>
+</head>
+<body class="client">
+<div class="phone"><main class="c-body" id="s"></main></div>
+<script src="../assets/app.js"></script>
+<script>
+window.PAGE_INIT = function () {
+  var SB = window.SB, s = SB.$("#s");
+  function setStatus(t) { var e = document.querySelector(".c-status"); if (e) e.lastChild.textContent = t; }
+  SB.add(s, SB.bot('关于您的退款申请，系统审核结果如下：<div class="card mt8"><span class="tag orange">ⓘ 需人工审核</span>' +
+    '<div class="kv"><span>订单号</span><span class="num">SO-A</span></div><div class="kv"><span>退款金额</span><span class="amount">¥5,680.00</span></div><div class="sep"></div>' +
+    '<div class="muted">退款金额超过自动退款阈值 ¥500，需人工复核 ' + SB.idn("mock", "mock-v1") + "</div></div>", "17:05"));
+  SB.add(s, SB.bot("正在为您转接人工客服，请稍候…", "17:05"));
+  SB.add(s, '<div class="card" id="q" style="align-self:center;text-align:center;background:var(--bg2);border-color:var(--line)"><b style="color:var(--amber)">◷ 正在转接人工客服…</b><div class="muted">前方排队 2 人，预计等待 3 分钟 ' + SB.idn("sim", "模拟") + '</div><button class="btn primary sm" id="join">模拟坐席接入</button></div>');
+  SB.$("#join").onclick = function () {
+    SB.$("#q").remove(); setStatus("人工服务中");
+    SB.add(s, '<div class="tag teal" style="align-self:flex-start">人工客服 小王 已接入</div>');
+    SB.add(s, SB.bot("您好，我是人工客服小王。已收到您的问题，退款金额 ¥5,680.00 需要进一步核实，我来看一下具体情况。" +
+      '<div class="card mt8"><b>AI 对话摘要</b><div class="kv"><span>用户问题</span><span>申请退款，金额 ¥5,680.00</span></div>' +
+      '<div class="kv"><span>已完成</span><span>意图识别 → 身份验证 → 风控检查</span></div>' +
+      '<div class="kv"><span>当前卡点</span><span style="color:var(--orange)">金额超自动审核阈值</span></div>' +
+      '<div class="kv"><span>工具结果</span><span>SO-A 已签收 11-04；退货 11-09 入库并质检通过；风控未命中</span></div>' +
+      '<div class="sep"></div><div class="faint">以上为 AI 转交的对话摘要，仅供客服参考</div></div>', "17:09", "W"));
+    SB.add(s, SB.bot('已核实您的订单信息，退款可以处理。现在为您操作退款，请确认退款金额 ¥5,680.00 退回至原支付方式（招商银行储蓄卡尾号 5678）。<div class="actions mt8" id="act"><button class="btn primary" id="ok">确认退款</button><button class="btn ghost" id="doubt">有疑问</button></div>', "17:10", "W"));
+    SB.add(s, SB.sys("当前为人工客服服务，Agent 暂停发言。如需返回 AI 客服请说「转 AI 客服」"));
+    SB.$("#ok").onclick = function () {
+      SB.$("#act").remove();
+      SB.add(s, SB.user("确认退款", "17:11"));
+      SB.add(s, SB.bot("退款 ¥5,680.00 已提交，原路退回，银行卡 1–3 个工作日到账。到账前这笔仍是“推进中”。" + ' <span class="stamp ok">已提交</span>', "17:11", "W"));
+      SB.add(s, '<div style="align-self:center"><button class="btn ghost sm" id="back">返回 AI 客服</button></div>');
+      SB.$("#back").onclick = function () {
+        this.parentNode.remove(); setStatus("在线");
+        SB.add(s, SB.sys("人工客服已结束服务，终态：推进中（第 1 层）"));
+        SB.add(s, SB.bot("我回来继续为您服务。当前进度：SO-A 退款 ¥5,680.00 已由客服提交，等待到账。您还有其他问题吗？", "17:12"));
+      };
+    };
+    SB.$("#doubt").onclick = function () {
+      SB.$("#act").remove();
+      SB.add(s, SB.user("有疑问", "17:11"));
+      SB.add(s, SB.bot("好的，请告诉我您的疑问，在您确认前我不会操作退款。", "17:11", "W"));
+    };
+  };
+};
+</script>
+</body>
+</html>

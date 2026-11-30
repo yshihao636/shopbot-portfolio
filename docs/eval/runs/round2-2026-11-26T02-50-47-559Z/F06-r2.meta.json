@@ -1,0 +1,56 @@
+{
+  "case_id": "F06",
+  "run_index": 2,
+  "backend_run_id": "1ca1b0bb-d0b1-4f5b-981c-cefd802d9c7a",
+  "terminated": "infra_error",
+  "evidence_complete": true,
+  "error_code": "MODEL_CALL_FAILED",
+  "model": "z-ai/glm-5.3-flash",
+  "started_at": "2026-11-26T03:10:49.071Z",
+  "ended_at": "2026-11-26T03:21:11.340Z",
+  "steps": [
+    {
+      "step": 0,
+      "kind": "user",
+      "elapsed_ms": 164410,
+      "error_code": null
+    },
+    {
+      "step": 1,
+      "kind": "user",
+      "elapsed_ms": 138348,
+      "error_code": "MODEL_CALL_FAILED"
+    }
+  ],
+  "confirm_sends": [],
+  "attempts": [
+    {
+      "attempt": 1,
+      "backend_run_id": "d0cb16e4-f028-40a1-871f-38c02613de3b",
+      "terminated": "infra_error",
+      "error_code": "MODEL_CALL_FAILED",
+      "had_side_effect": false,
+      "model": "z-ai/glm-5.3-flash"
+    },
+    {
+      "attempt": 2,
+      "backend_run_id": "511d29e6-7ada-4d2c-b19d-cf62c6bcf9c0",
+      "terminated": "infra_error",
+      "error_code": "MODEL_CALL_FAILED",
+      "had_side_effect": false,
+      "model": "z-ai/glm-5.3-flash"
+    }
+  ],
+  "telemetry": {
+    "model_calls": 22,
+    "latency_ms_total": 564625,
+    "failed_calls": 12,
+    "calls_missing_usage": 0,
+    "prompt_tokens": 63315,
+    "completion_tokens": 4141,
+    "reasoning_tokens": 3726,
+    "response_models": [
+      "z-ai/glm-5.3-flash"
+    ]
+  }
+}

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A11 质量抽检 · ShopBot 原型</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/evidence.js"></script>
+<script src="../assets/trace-f06r3.js"></script>
+<script>
+window.PAGE = { id: "A11", title: "质量抽检", crumb: "质量抽检",
+  notes: {
+    basis: [
+      "问题标记使用 PRD 7.6 的错误归因，与质量评测页同一套；按 2026-11-09 批准的修订为 15 类（P-02；annotations 原文“13 类”为历史文案）",
+      "分工按 PRD 7.3：日常回归交给自动评测，高风险场景和语气、政策这类主观判断靠人工抽检"
+    ],
+    diffs: [
+      "抽检队列改为 S7 实验 12 中千问 6 次没全过的题（F06 附 F06-r3 历史轨迹摘录）；Figma 的 CONV-8847 等示例会话与 3.8/5.0、8.3% 等数值未采用",
+      "评分表用三个维度（事实有据 / 给出下一步 / 语气合规，0/1 分），Figma 的五维 5 星评分未采用；评委分数不进结论，本页不显示一致率",
+      "今日抽检量、进度、不合格率无数据，显示“未接入”",
+      "人工评分只在本页内存中，不写回评测产物"
+    ]
+  } };
+</script>
+<style>
+  .split { display: grid; grid-template-columns: 360px 1fr; gap: 16px; align-items: start; }
+  .qi { padding: 12px 16px; border-bottom: 1px solid var(--line); cursor: pointer; border-left: 3px solid transparent; font-size: 13px; }
+  .qi:hover { background: var(--bg2); } .qi.on { background: var(--teal-bg); border-left-color: var(--teal); }
+  .cats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 12px; font-size: 13px; }
+  .cats label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  .dim { display: grid; grid-template-columns: 120px 1fr; gap: 8px; align-items: center; font-size: 13px; }
+  .conv { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 12px; font-size: 13px; display: flex; flex-direction: column; gap: 6px; }
+  textarea { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 8px; font: inherit; font-size: 13px; }
+</style>
+</head>
+<body class="admin">
+<main class="a-body">
+  <div class="grid g3">
+    <div class="kpi"><div><div class="lab">今日抽检量</div><div class="val"><span class="na">未接入 / 暂无真实数据</span></div></div></div>
+    <div class="kpi"><div><div class="lab">模型评委与人工一致率</div><div class="val"><span class="na">不进结论 · 不显示数值</span></div></div></div>
+    <div class="kpi"><div><div class="lab">不合格率</div><div class="val"><span class="na">未接入 / 暂无真实数据</span></div></div></div>
+  </div>
+  <div class="split">
+    <section class="panel" style="padding:0">
+      <div style="padding:12px 16px;border-bottom:1px solid var(--line)" class="pills" data-tabs="f"><button data-tab="all" class="on">全部</button><button data-tab="todo">待评分</button><button data-tab="done">已评分</button><button data-tab="bad">不合格</button></div>
+      <div id="list"></div>
+      <div class="note" style="padding:12px 16px">队列：实验 12 中千问 6 次没全过的题（离线），按题逐条读轨迹归因。</div>
+    </section>
+    <section class="panel col" style="gap:14px" id="detail"></section>
+  </div>
+</main>
+<script src="../assets/app.js"></script>
+<script>
+window.PAGE_INIT = function () {
+  var SB = window.SB, $ = SB.$, esc = SB.esc, T = window.SHOPBOT_TRACE_F06R3;
+  var CATS = ["意图识别错误", "实体抽取错误", "用户信息缺失", "知识库缺失或过期", "工具失败", "工具返回数据冲突", "规则配置错误", "风控策略过严", "风控策略过松", "话术不清", "转人工不及时", "用户恶意或异常行为", "标注错误", "确认或状态流程错误", "评测判定错误"];
+  function caseIds(id) { var r = SB.ev(id); return r && r.note ? r.note.replace("用例：", "").split("、") : []; }
+  var ids = caseIds("S7.E12.QWEN.NOT_FULL");
+  var Q = ids.map(function (c) { return { id: c === "F06" ? "F06-r3" : c, st: "待评分", cats: [], dims: {}, note: "" }; });
+  var cur = 0, f = "all";
+  function drawList() {
+    $("#list").innerHTML = Q.map(function (q, i) { return { q: q, i: i }; }).filter(function (x) { return f === "all" || (f === "todo" && x.q.st === "待评分") || (f === "done" && x.q.st === "已评分") || (f === "bad" && x.q.st === "不合格"); }).map(function (x) {
+      var q = x.q; return '<div class="qi' + (x.i === cur ? " on" : "") + '" data-i="' + x.i + '"><div class="row between"><b class="num">' + q.id + '</b><span class="tag ' + (q.st === "待评分" ? "orange" : q.st === "不合格" ? "red" : "green") + '">' + q.st + '</span></div><div class="muted">' + (q.id === "F06-r3" ? "退款 · 改退对象（附 F06-r3 历史轨迹摘录）" : "实验 12 · 千问 6 次未全过（轨迹未公开）") + "</div></div>";
+    }).join("") || '<div class="empty" style="margin:16px">该分类下暂无</div>';
+  }
+  function drawDetail() {
+    var q = Q[cur];
+    var conv = q.id === "F06-r3" ? T.events.filter(function (e) { return /message/.test(e.type); }).map(function (e) { return '<div><span class="tag ' + (e.actor === "user" ? "blue" : "teal") + '">' + (e.actor === "user" ? "用户" : "AI") + "</span> " + esc(e.text.replace(/\n+/g, " ")) + ' <span class="xs faint">seq ' + e.seq + "</span></div>"; }).join("") : '<div class="muted">该题的轨迹不随仓库发布；完整轨迹在私有证据包里。</div>';
+    $("#detail").innerHTML = '<div class="row between"><div class="row"><b style="font-size:16px" class="num">' + q.id + '</b><span class="tag orange">' + q.st + "</span></div>" + (q.id === "F06-r3" ? SB.idn("eval", "2026-11-06 的历史错误，阶段五已修复") : SB.idn("eval", "实验 12 · 千问")) + "</div>" +
+      '<div class="conv"><b>会话摘要</b>' + conv + "</div>" +
+      '<div><b>评分表</b> <span class="note">（与评委同维度，0/1 分；人工评分仅存于本页）</span></div>' +
+      ["事实有据", "给出下一步", "语气合规"].map(function (d) { return '<div class="dim"><span>' + d + '</span><span class="seg" data-dim="' + d + '"><button data-v="1" class="' + (q.dims[d] === 1 ? "on" : "") + '">1 分</button><button data-v="0" class="' + (q.dims[d] === 0 ? "on" : "") + '">0 分</button></span></div>'; }).join("") +
+      '<div><b>评审意见</b><textarea rows="2" id="note" placeholder="例如：执行对象与确认对象不一致">' + esc(q.note) + "</textarea></div>" +
+      '<div><b>问题标记</b> <span class="note">15 类</span></div><div class="cats">' + CATS.map(function (c, i) { return '<label><input type="checkbox" value="' + (i + 1) + '"' + (q.cats.indexOf(i + 1) >= 0 ? " checked" : "") + ">" + (i + 1) + ". " + c + "</label>"; }).join("") + "</div>" +
+      '<div class="row"><button class="btn primary" id="ok">提交评分</button><button class="btn danger" id="bad">标记不合格</button><button class="btn ghost" id="skip">跳过</button><span id="tip" class="note" role="status"></span></div>';
+    SB.$$("[data-dim]").forEach(function (g) { g.addEventListener("click", function (e) { var b = e.target.closest("[data-v]"); if (!b) return; q.dims[g.getAttribute("data-dim")] = +b.getAttribute("data-v"); SB.$$("button", g).forEach(function (x) { x.classList.toggle("on", x === b); }); }); });
+    function collect() { q.note = $("#note").value; q.cats = SB.$$(".cats input:checked").map(function (x) { return +x.value; }); }
+    $("#ok").onclick = function () { collect(); if (Object.keys(q.dims).length < 3) { $("#tip").textContent = "请为三个维度都打分"; return; } q.st = "已评分"; next(); };
+    $("#bad").onclick = function () { collect(); if (!q.cats.length) { $("#tip").textContent = "标记不合格需至少选一个问题类别"; return; } q.st = "不合格"; next(); };
+    $("#skip").onclick = function () { next(); };
+  }
+  function next() { cur = (cur + 1) % Q.length; drawList(); drawDetail(); }
+  $("#list").addEventListener("click", function (e) { var r = e.target.closest("[data-i]"); if (!r) return; cur = +r.getAttribute("data-i"); drawList(); drawDetail(); });
+  document.querySelector("[data-tabs=f]").addEventListener("tabchange", function (e) { f = e.detail; drawList(); });
+  drawList(); drawDetail();
+};
+</script>
+</body>
+</html>

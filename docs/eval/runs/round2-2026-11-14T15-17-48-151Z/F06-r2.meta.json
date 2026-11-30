@@ -1,0 +1,39 @@
+{
+  "case_id": "F06",
+  "run_index": 2,
+  "backend_run_id": "b9a3cb3a-31f4-48cc-8327-80189b302cc8",
+  "terminated": "completed",
+  "evidence_complete": true,
+  "error_code": null,
+  "model": "qwen3.8-flash",
+  "started_at": "2026-11-14T15:20:19.111Z",
+  "ended_at": "2026-11-14T15:20:32.874Z",
+  "steps": [
+    {
+      "step": 0,
+      "kind": "user",
+      "elapsed_ms": 6407,
+      "error_code": null
+    },
+    {
+      "step": 1,
+      "kind": "user",
+      "elapsed_ms": 5715,
+      "error_code": null
+    },
+    {
+      "step": 2,
+      "kind": "user_if_confirm_requested",
+      "elapsed_ms": 1624,
+      "error_code": null
+    }
+  ],
+  "confirm_sends": [
+    {
+      "step": 2,
+      "source": "card",
+      "task_id": "68c3e6a8-d6d7-4e72-a4dc-05d475ed9691"
+    }
+  ],
+  "attempts": []
+}

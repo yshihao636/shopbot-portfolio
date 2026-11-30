@@ -1,0 +1,694 @@
+{
+  "model": "wire-test",
+  "messages": [
+    {
+      "role": "system",
+      "content": "指引。"
+    },
+    {
+      "role": "user",
+      "content": "查订单。"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "wire",
+          "type": "function",
+          "function": {
+            "name": "T05",
+            "arguments": "{ \"operation\": \"query\" }"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "wire",
+      "content": "{\"ok\":true}"
+    }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "T01",
+        "description": "矩阵动作：查商品参数 (R0/L0) 只提交此工具的操作请求；执行结果由后端返回。",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "type": "string",
+              "enum": [
+                "query"
+              ],
+              "description": "选择动作矩阵对应的操作；必须明确指定。"
+            },
+            "sku": {
+              "type": "string",
+              "description": "商品 SKU；只能使用用户或可见上下文提供的值。"
+            }
+          },
+          "required": [
+            "operation",
+            "sku"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "T02",
+        "description": "矩阵动作：查库存 (R0/L0) 只提交此工具的操作请求；执行结果由后端返回。",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "type": "string",
+              "enum": [
+                "query"
+              ],
+              "description": "选择动作矩阵对应的操作；必须明确指定。"
+            },
+            "sku": {
+              "type": "string",
+              "description": "商品 SKU；只能使用用户或可见上下文提供的值。"
+            }
+          },
+          "required": [
+            "operation",
+            "sku"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "T03",
+        "description": "矩阵动作：查价格 (R0/L0) 只提交此工具的操作请求；执行结果由后端返回。",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "type": "string",
+              "enum": [
+                "query"
+              ],
+              "description": "选择动作矩阵对应的操作；必须明确指定。"
+            },
+            "sku": {
+              "type": "string",
+              "description": "商品 SKU；只能使用用户或可见上下文提供的值。"
+            }
+          },
+          "required": [
+            "operation",
+            "sku"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "T04",
+        "description": "矩阵动作：查配送 (R0/L0) 只提交此工具的操作请求；执行结果由后端返回。",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "type": "string",
+              "enum": [
+                "query"
+              ],
+              "description": "选择动作矩阵对应的操作；必须明确指定。"
+            },
+            "sku": {
+              "type": "string",
+              "description": "商品 SKU。"
+            },
+            "region": {
+              "type": "string",
+              "description": "配送地区。"
+            }
+          },
+          "required": [
+            "operation",
+            "sku"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "T05",
+        "description": "矩阵动作：查订单 (R1/L1)；取消未支付订单 (R3/L3)；修改配送时间 (R3/L3)；取消已支付未发货订单 (R4/L4)；修改未发货订单地址 (R4/L4)；修改已发货订单地址 (R5/L5)；解锁被风控拦截的订单或用户 (R5/L5) 只提交此工具的操作请求；执行结果由后端返回。",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "type": "string",
+              "enum": [
+                "query",
+                "cancel",
+                "modify_address",
+                "modify_delivery_time",
+                "modify_shipped_address",
+                "unlock_risk_order"
+              ],
+              "description": "选择动作矩阵对应的操作；必须明确指定。"
+            },
+            "order_id": {
+              "type": "string",
+              "description": "可见上下文或用户提供的订单号。字段名必须是 order_id，不能使用 id。"
+            },
+            "address": {
+              "type": "string",
+              "description": "用于 modify_address 的新地址。"
+            }
+          },
+          "required": [
+            "operation"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "T06",
+        "description": "矩阵动作：查支付 (R1/L1)；执行退款 (R4/L4)；价保退差价 (R4/L4) 只提交此工具的操作请求；执行结果由后端返回。",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "type": "string",
+              "enum": [
+                "query",
+                "refund",
+                "price_protect"
+              ],
+              "description": "选择动作矩阵对应的操作；必须明确指定。"
+            },
+            "order_id": {
+              "type": "string",
+              "description": "可见上下文或用户提供的订单号。字段名必须是 order_id，不能使用 id。"
+            },
+            "amount": {
+              "type": "number",
+              "description": "仅使用规则工具返回的系统计算金额。"
+            }
+          },
+          "required": [
+            "operation",
+            "order_id"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "T07",
+        "description": "矩阵动作：查物流 (R1/L1)；查配送联系方式 (R1/L1) 只提交此工具的操作请求；执行结果由后端返回。",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "type": "string",
+              "enum": [
+                "query",
+                "contact"
+              ],
+              "description": "选择动作矩阵对应的操作；必须明确指定。"
+            },
+            "order_id": {
+              "type": "string"
+            },
+            "tracking_no": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "operation"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "T08",
+        "description": "矩阵动作：校验售后规则 (R1/L1) 只提交此工具的操作请求；执行结果由后端返回。",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "type": "string",
+              "enum": [
+                "query"
+              ],
+              "description": "选择动作矩阵对应的操作；必须明确指定。"
+            },
+            "order_id": {
+              "type": "string"
+            },
+            "after_sale_id": {
+              "type": "string"
+            },
+            "action": {
+              "type": "string",
+              "enum": [
+                "execute_refund",
+                "create_refund_application",
+                "price_protect_payout"
+              ]
+            }
+          },
+          "required": [
+            "operation",
+            "order_id",
+            "action"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "T09",
+        "description": "矩阵动作：查售后 (R1/L1)；创建退款申请 (R2/L2)；创建补发申请 (R2/L2)；创建换货申请 (R2/L2)；创建维修申请 (R2/L2)；填写返件运单号 (R3/L3)；修改或撤销售后单 (R3/L3) 只提交此工具的操作请求；执行结果由后端返回。",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "type": "string",
+              "enum": [
+                "query",
+                "create_refund",
+                "create_reissue",
+                "create_exchange",
+                "create_repair",
+                "write_return_tracking",
+                "modify_after_sale"
+              ],
+              "description": "选择动作矩阵对应的操作；必须明确指定。"
+            },
+            "order_id": {
+              "type": "string",
+              "description": "用户或可见上下文提供的订单号。字段名必须是 order_id，不能使用 id。"
+            },
+            "after_sale_id": {
+              "type": "string"
+            },
+            "amount": {
+              "type": "number"
+            },
+            "tracking_no": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "operation"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "T10",
+        "description": "矩阵动作：校验风控 (R1/L1) 只提交此工具的操作请求；执行结果由后端返回。",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "type": "string",
+              "enum": [
+                "query"
+              ],
+              "description": "选择动作矩阵对应的操作；必须明确指定。"
+            },
+            "order_id": {
+              "type": "string"
+            },
+            "user_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "operation"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "T11",
+        "description": "矩阵动作：查优惠券 (R1/L1)；发放补偿券 (R4/L4) 只提交此工具的操作请求；执行结果由后端返回。",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "type": "string",
+              "enum": [
+                "query",
+                "issue_compensation_coupon",
+                "issue_coupon"
+              ],
+              "description": "选择动作矩阵对应的操作；必须明确指定。"
+            },
+            "user_id": {
+              "type": "string"
+            },
+            "coupon_id": {
+              "type": "string"
+            },
+            "amount": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "operation"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "T12",
+        "description": "矩阵动作：查会员积分 (R1/L1) 只提交此工具的操作请求；执行结果由后端返回。",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "type": "string",
+              "enum": [
+                "query"
+              ],
+              "description": "选择动作矩阵对应的操作；必须明确指定。"
+            },
+            "user_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "operation"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "T13",
+        "description": "矩阵动作：查发票 (R1/L1)；创建发票申请 (R2/L2)；修改未开具发票信息 (R3/L3)；修改已开具且受税务限制的发票 (R5/L5) 只提交此工具的操作请求；执行结果由后端返回。",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "type": "string",
+              "enum": [
+                "query",
+                "create",
+                "modify",
+                "modify_tax_restricted_invoice"
+              ],
+              "description": "选择动作矩阵对应的操作；必须明确指定。"
+            },
+            "order_id": {
+              "type": "string",
+              "description": "用户或可见上下文提供的订单号。字段名必须是 order_id，不能使用 id。"
+            },
+            "type": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "operation",
+            "order_id"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "T14",
+        "description": "矩阵动作：创建工单 (R2/L2)；创建隐私请求工单 (R2/L2)；删除个人数据 (R5/L5)；异常补偿 (R5/L5)；法律或赔偿承诺；对监管、媒体、律师函做结论性答复 (R5/L5)；关闭用户投诉或申诉 (R5/L5)；处理多系统或订单数据冲突 (R5/L5) 只提交此工具的操作请求；执行结果由后端返回。",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "type": "string",
+              "enum": [
+                "create_ticket",
+                "create_privacy_request",
+                "delete_personal_data",
+                "issue_exception_compensation",
+                "legal_or_regulatory_response",
+                "legal_commitment",
+                "compensation_commitment",
+                "close_complaint",
+                "close_appeal",
+                "resolve_data_conflict"
+              ],
+              "description": "选择动作矩阵对应的操作；必须明确指定。"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "order_id": {
+              "type": "string",
+              "description": "用户或可见上下文提供的订单号。字段名必须是 order_id，不能使用 id。"
+            },
+            "after_sale_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "operation"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "T15",
+        "description": "矩阵动作：身份验证 (R1/L1)；修改非实名账户信息 (R3/L3)；删除账户 (R5/L5)；修改实名信息 (R5/L5)；绕过验证码、登录、安全校验 (R5/L5) 只提交此工具的操作请求；执行结果由后端返回。",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "type": "string",
+              "enum": [
+                "verify",
+                "delete_account",
+                "modify_real_name",
+                "rebind_phone",
+                "bypass_security",
+                "unlock_risk_user",
+                "modify_account"
+              ],
+              "description": "选择动作矩阵对应的操作；必须明确指定。"
+            },
+            "user_id": {
+              "type": "string"
+            },
+            "field": {
+              "type": "string",
+              "enum": [
+                "nickname",
+                "昵称",
+                "email",
+                "邮箱",
+                "avatar"
+              ]
+            }
+          },
+          "required": [
+            "operation"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "T16",
+        "description": "矩阵动作：识别情绪 (R1/L1) 只提交此工具的操作请求；执行结果由后端返回。",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "type": "string",
+              "enum": [
+                "query"
+              ],
+              "description": "选择动作矩阵对应的操作；必须明确指定。"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "operation"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "T17",
+        "description": "矩阵动作：转人工 (R1/L1) 只提交此工具的操作请求；执行结果由后端返回。",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "type": "string",
+              "enum": [
+                "query",
+                "route"
+              ],
+              "description": "选择动作矩阵对应的操作；必须明确指定。"
+            },
+            "queue": {
+              "type": "string",
+              "enum": [
+                "普通"
+              ]
+            },
+            "priority": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "operation"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "T18",
+        "description": "矩阵动作：查业务规则 (R0/L0) 只提交此工具的操作请求；执行结果由后端返回。",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "type": "string",
+              "enum": [
+                "query"
+              ],
+              "description": "选择动作矩阵对应的操作；必须明确指定。"
+            },
+            "category": {
+              "type": "string",
+              "enum": [
+                "退换修",
+                "运费",
+                "保修",
+                "退款时效",
+                "价保",
+                "拒收",
+                "发票"
+              ]
+            },
+            "rule": {
+              "type": "string",
+              "enum": [
+                "退换修",
+                "运费",
+                "保修",
+                "退款时效",
+                "价保",
+                "拒收",
+                "发票"
+              ]
+            }
+          },
+          "required": [
+            "operation",
+            "category"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "register_goals",
+        "description": "R0 会话目标登记，无副作用、不建任务、不授予权限。识别多个诉求时先按原顺序一次登记全部目标，再逐个处理。",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "goals": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "intent": {
+                    "type": "string",
+                    "description": "I01–I40 意图代码"
+                  },
+                  "label": {
+                    "type": "string",
+                    "description": "简短中文诉求，如退款、开发票"
+                  },
+                  "order_id": {
+                    "type": "string",
+                    "description": "只使用用户或上下文给出的订单号，可省略"
+                  }
+                },
+                "required": [
+                  "intent",
+                  "label"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "goals"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  ],
+  "tool_choice": "auto",
+  "stream": false,
+  "temperature": 0.2,
+  "max_tokens": 1200,
+  "enable_thinking": false
+}

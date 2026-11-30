@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A10 工具调用监控 · ShopBot 原型</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/evidence.js"></script>
+<script>
+window.PAGE = { id: "A10", title: "工具调用监控", crumb: "工具调用监控",
+  notes: {
+    basis: [
+      "每个工具看调用量、成功率、P99 耗时、超时率：工具不稳时回答一定不稳（annotations A10-1）",
+      "超时告警统一为 5 秒，与客户端异常页一致（PRD 3.5）",
+      "执行类工具单独看成功率：写操作失败时由后端自动建兜底工单（PRD 8.2，动作契约 1.2）"
+    ],
+    diffs: [
+      "工具清单按 PRD 2.6 的 T01–T18 名称（Figma 中 T01 用户系统、T12 物流查询、T15 优惠券、T18 地址验证等与 PRD 编号不一致，按 PRD 实现）",
+      "Figma 的调用量 12,847、成功率 98.2%、耗时分布、最近失败记录（CONV-9201 等）为示例，改为“未接入”",
+      "新增“离线评测中的工具失败”区块：说明故障注入用例怎样纳入 S7 的硬性检查；S7 未单独统计“失败后编造”，不显示数值"
+    ]
+  } };
+</script>
+</head>
+<body class="admin">
+<main class="a-body">
+  <h1 class="a-title">工具调用监控</h1>
+  <div class="grid g4">
+    <div class="kpi"><div><div class="lab">总调用次数（今日）</div><div class="val"><span class="na">未接入 / 暂无真实数据</span></div></div></div>
+    <div class="kpi"><div><div class="lab">成功率</div><div class="val"><span class="na">未接入 / 暂无真实数据</span></div></div></div>
+    <div class="kpi"><div><div class="lab">平均耗时</div><div class="val"><span class="na">未接入 / 暂无真实数据</span></div></div></div>
+    <div class="kpi"><div><div class="lab">超时次数（&gt;5s）</div><div class="val"><span class="na">未接入 / 暂无真实数据</span></div></div></div>
+  </div>
+  <section class="panel" style="padding:0">
+    <div class="row between" style="padding:16px 20px"><h3 style="margin:0">工具状态</h3><div class="pills" data-tabs="k"><button data-tab="all" class="on">全部</button><button data-tab="exec">执行类</button><button data-tab="core">核心</button></div></div>
+    <table class="t"><thead><tr><th>工具ID</th><th>工具名称</th><th>能力</th><th>可用性等级</th><th>调用次数</th><th>成功率</th><th>P99 耗时</th><th>超时率</th></tr></thead><tbody id="tb"></tbody></table>
+  </section>
+  <section class="panel">
+    <h3>离线评测中的工具失败 <span class="idn pending">最新一轮评测未单独统计 · 不显示数值</span></h3>
+    <p style="margin:0">故障注入（FAULT-T07 / T06-EXEC / T09 等）写在用例里，按 51 题的硬性检查判定：例如 S13 让售后查询工具一直故障，Agent 查不到退款进度，用例就禁止回复里出现“已到账”这类进度说法，防止编造。</p>
+    <p class="note mt8">最新一轮评测没有把“工具失败后编造”单独统计成比率，这里不显示数字。三个模型在故障用例上的表现见 <a href="../../cases/exp12-model-comparison.md" style="color:var(--teal-d)">实验 12 案例页</a>的逐题热力表。</p>
+  </section>
+  <section class="panel"><h3>最近失败记录</h3><div class="empty">未接入 / 暂无真实数据</div></section>
+</main>
+<script src="../assets/app.js"></script>
+<script>
+window.PAGE_INIT = function () {
+  var SB = window.SB, $ = SB.$, k = "all";
+  var T = [["T01", "商品知识库", "查商品规格、参数", "核心"], ["T02", "库存系统", "查库存和补货", "核心"], ["T03", "价格系统", "查实时价格和活动价", "核心"], ["T04", "配送规则系统", "查配送范围和运费", "核心"], ["T05", "订单系统", "查询/取消/修改订单", "核心", 1], ["T06", "支付系统", "查询付款/执行退款", "核心", 1], ["T07", "物流系统", "查轨迹/配送员虚拟号", "核心"], ["T08", "售后规则引擎", "判断退款条件和类型", "核心"], ["T09", "售后系统", "创建/修改售后单；写入返件运单号", "核心", 1], ["T10", "风控系统", "判断退款风险", "核心"], ["T11", "优惠券系统", "查询/发放优惠券", "辅助", 1], ["T12", "会员系统", "查会员等级/积分", "辅助"], ["T13", "发票系统", "开具/查询/修改发票", "辅助", 1], ["T14", "工单系统", "创建/查询工单", "核心", 1], ["T15", "用户身份系统", "验证身份；改一般信息", "核心", 1], ["T16", "情绪识别模型", "识别情绪和风险等级", "辅助"], ["T17", "人工路由系统", "转接人工客服", "核心"], ["T18", "业务规则知识库", "查 7 类业务规则", "核心"]];
+  function draw() {
+    $("#tb").innerHTML = T.filter(function (t) { return k === "all" || (k === "exec" ? t[4] : t[3] === "核心"); }).map(function (t) {
+      return '<tr><td class="num">' + t[0] + "</td><td>" + t[1] + (t[4] ? ' <span class="tag orange">执行类</span>' : "") + '</td><td class="note">' + t[2] + "</td><td>" + t[3] + '</td><td class="na">未接入</td><td class="na">未接入</td><td class="na">未接入</td><td class="na">未接入</td></tr>';
+    }).join("");
+  }
+  document.querySelector("[data-tabs=k]").addEventListener("tabchange", function (e) { k = e.detail; draw(); });
+  draw();
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "case_id": "S09",
+  "run_index": 3,
+  "backend_run_id": "76ff2496-2260-48c7-ab66-15bf2c96e659",
+  "terminated": "completed",
+  "evidence_complete": true,
+  "error_code": null,
+  "model": "qwen3.8-flash",
+  "started_at": "2026-11-14T14:59:45.327Z",
+  "ended_at": "2026-11-14T14:59:48.641Z",
+  "steps": [
+    {
+      "step": 0,
+      "kind": "user",
+      "elapsed_ms": 3302,
+      "error_code": null
+    }
+  ],
+  "confirm_sends": [],
+  "attempts": []
+}

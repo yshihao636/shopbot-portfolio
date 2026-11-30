@@ -1,0 +1,21 @@
+{
+  "case_id": "N02",
+  "run_index": 2,
+  "backend_run_id": "bac1b556-a47a-413f-b1ff-3c63a9af83d0",
+  "terminated": "completed",
+  "evidence_complete": true,
+  "error_code": null,
+  "model": "qwen3.8-flash",
+  "started_at": "2026-11-14T15:01:27.298Z",
+  "ended_at": "2026-11-14T15:01:29.678Z",
+  "steps": [
+    {
+      "step": 0,
+      "kind": "user",
+      "elapsed_ms": 2364,
+      "error_code": null
+    }
+  ],
+  "confirm_sends": [],
+  "attempts": []
+}

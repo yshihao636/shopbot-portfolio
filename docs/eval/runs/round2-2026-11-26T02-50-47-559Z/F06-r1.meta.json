@@ -1,0 +1,48 @@
+{
+  "case_id": "F06",
+  "run_index": 1,
+  "backend_run_id": "0a85c16e-0be9-4098-9df0-998034fce53d",
+  "terminated": "step_timeout",
+  "evidence_complete": true,
+  "error_code": "STEP_TIMEOUT",
+  "model": "glm_for_coding",
+  "started_at": "2026-11-26T03:02:59.948Z",
+  "ended_at": "2026-11-26T03:10:54.232Z",
+  "steps": [
+    {
+      "step": 0,
+      "kind": "user",
+      "elapsed_ms": 132689,
+      "error_code": null
+    },
+    {
+      "step": 1,
+      "kind": "user",
+      "elapsed_ms": 180021,
+      "error_code": "STEP_TIMEOUT"
+    }
+  ],
+  "confirm_sends": [],
+  "attempts": [
+    {
+      "attempt": 1,
+      "backend_run_id": "f11a5ec9-c063-435f-8fe9-e727fa5f73d8",
+      "terminated": "infra_error",
+      "error_code": "MODEL_CALL_FAILED",
+      "had_side_effect": false,
+      "model": "glm_for_coding"
+    }
+  ],
+  "telemetry": {
+    "model_calls": 16,
+    "latency_ms_total": 439892,
+    "failed_calls": 6,
+    "calls_missing_usage": 0,
+    "prompt_tokens": 63459,
+    "completion_tokens": 894,
+    "reasoning_tokens": 665,
+    "response_models": [
+      "glm_for_coding"
+    ]
+  }
+}

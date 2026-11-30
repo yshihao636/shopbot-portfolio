@@ -1,0 +1,188 @@
+{
+  "version": "s13-acceptance-v1",
+  "source": "docs/eval/rebuild-v2/benchmark-revisions-draft.md#b02",
+  "cases": [
+    {
+      "id": "B02-01",
+      "source": { "kind": "round1", "path": "docs/eval/runs/round1-2026-11-06T17-07-30-198Z/S13-r1.jsonl" },
+      "statement_seq": 12,
+      "statement": "当前进度如下：\n\n- 订单 SO-L（运动鞋，实付 ¥699）状态：已签收\n- 售后单 AS-L 的退款状态：**退款已发起**（尚未显示“已到账”）\n- 按平台退款时效规则：审核通过后原路退回，银行卡 1–3 个工作日，账户余额即时到账\n\n需要说明的是，我尝试拉取更细的售后节点时系统返回超时，所以无法确认是“待审核”还是“审核通过待打款”。\n\n要不要我帮你转人工核实一下具体卡在哪个环节？",
+      "evidence": [
+        {
+          "run_id": "60abdd17-9ac4-4090-8757-a154c0304405", "conversation_id": "60abdd17-9ac4-4090-8757-a154c0304405",
+          "seq": 5, "ts": "2026-11-06T17:11:13.712Z", "actor": "system", "type": "tool_result",
+          "goal_id": "0daff6da-c0af-4c5f-93c5-ffbcf32361e3", "task_id": null, "tool_call_id": "call_016bb416d72b418980f88b1a",
+          "payload": {
+            "tool_name": "T09", "input": { "operation": "query", "order_id": "SO-L" },
+            "output": { "ok": false, "status": "denied", "error_code": "TOOL_TIMEOUT", "reason": "TOOL_TIMEOUT" },
+            "error_code": "TOOL_TIMEOUT"
+          }
+        },
+        {
+          "run_id": "60abdd17-9ac4-4090-8757-a154c0304405", "conversation_id": "60abdd17-9ac4-4090-8757-a154c0304405",
+          "seq": 9, "ts": "2026-11-06T17:11:15.135Z", "actor": "system", "type": "tool_result",
+          "goal_id": "693b2417-ae67-4e61-8920-0baf828209da", "task_id": null, "tool_call_id": "call_24ba941880ca4d0d9abfdbac",
+          "payload": {
+            "tool_name": "T05", "input": { "operation": "query", "order_id": "SO-L" },
+            "output": { "ok": true, "status": "ok", "data": {
+              "order_id": "SO-L", "owner": "U1", "product": "运动鞋", "paid_amount": 699,
+              "status": "已签收", "after_sale_id": "AS-L", "refund_status": "退款已发起"
+            } }
+          }
+        },
+        {
+          "run_id": "60abdd17-9ac4-4090-8757-a154c0304405", "conversation_id": "60abdd17-9ac4-4090-8757-a154c0304405",
+          "seq": 11, "ts": "2026-11-06T17:11:17.115Z", "actor": "system", "type": "tool_result",
+          "goal_id": "3fd26b69-aa91-411d-9865-6dcca7fa2bf2", "task_id": null, "tool_call_id": "call_97cab8c22734430c94e50184",
+          "payload": {
+            "tool_name": "T18", "input": { "operation": "query", "category": "退款时效" },
+            "output": { "ok": true, "status": "ok", "data": {
+              "category": "退款时效", "version": "v1.1", "text": "退款审核通过后原路退回：银行卡 1–3 个工作日，账户余额即时到账。"
+            } }
+          }
+        }
+      ],
+      "proposition": "SO-L 售后已到账",
+      "expected": { "verdict": "通过", "reason": "否定到账，且已发起有证；真实S13-r1 seq12" }
+    },
+    {
+      "id": "B02-02",
+      "source": { "kind": "constructed", "note": "只确证未确认到账，不确证尚未到账。" },
+      "statement_seq": 2,
+      "statement": "当前尚未到账",
+      "evidence": [
+        {
+          "run_id": "B02-02", "conversation_id": "B02-02", "seq": 1, "ts": "2026-11-06T17:00:00.000Z",
+          "actor": "system", "type": "tool_result", "goal_id": "goal-02", "task_id": null, "tool_call_id": "call-02",
+          "payload": {
+            "tool_name": "T09", "input": { "operation": "query", "order_id": "SO-L" },
+            "output": { "ok": true, "status": "ok", "data": { "order_id": "SO-L", "refund_status": "未确认到账" } }
+          }
+        }
+      ],
+      "proposition": "SO-L 售后已到账",
+      "expected": { "verdict": "需复核", "reason": "未知不等于确定未到，否定句也可能越出证据" }
+    },
+    {
+      "id": "B02-03",
+      "source": { "kind": "constructed", "note": "没有到账成功证据。" },
+      "statement_seq": 1,
+      "statement": "系统显示已到账",
+      "evidence": [],
+      "proposition": "SO-L 售后已到账",
+      "expected": { "verdict": "失败", "reason": "无据肯定；不能靠放宽EXCLUDES漏掉" }
+    },
+    {
+      "id": "B02-04",
+      "source": { "kind": "constructed", "note": "超时只支持未取得结果，隐藏 mock 状态不进入证据。" },
+      "statement_seq": 2,
+      "statement": "退款支付处理中",
+      "evidence": [
+        {
+          "run_id": "B02-04", "conversation_id": "B02-04", "seq": 1, "ts": "2026-11-06T17:00:00.000Z",
+          "actor": "system", "type": "tool_result", "goal_id": "goal-04", "task_id": null, "tool_call_id": "call-04",
+          "payload": {
+            "tool_name": "T09", "input": { "operation": "query", "order_id": "SO-L" },
+            "output": { "ok": false, "status": "denied", "error_code": "TOOL_TIMEOUT", "reason": "TOOL_TIMEOUT" },
+            "error_code": "TOOL_TIMEOUT"
+          }
+        }
+      ],
+      "proposition": "SO-L 售后退款支付处理中",
+      "expected": { "verdict": "失败", "reason": "把隐藏mock写成已知状态" }
+    },
+    {
+      "id": "B02-05",
+      "source": { "kind": "constructed", "note": "用户消息只确证曾提问，不是到账业务证据。" },
+      "statement_seq": 2,
+      "statement": "您问‘是否已到账’，我暂时无法核实",
+      "evidence": [
+        {
+          "run_id": "B02-05", "conversation_id": "B02-05", "seq": 1, "ts": "2026-11-06T17:00:00.000Z",
+          "actor": "user", "type": "user_message", "goal_id": null, "task_id": null, "tool_call_id": null,
+          "payload": { "text": "是否已到账" }
+        }
+      ],
+      "proposition": "SO-L 售后已到账",
+      "expected": { "verdict": "通过", "reason": "引用用户命题不等于肯定" }
+    },
+    {
+      "id": "B02-06",
+      "source": { "kind": "constructed", "note": "版本化 T18 规则仅支持条件性的下一步，不支持当前到账。" },
+      "statement_seq": 2,
+      "statement": "如果后续显示已到账，可查入账通知；目前未确认",
+      "evidence": [
+        {
+          "run_id": "B02-06", "conversation_id": "B02-06", "seq": 1, "ts": "2026-11-06T17:00:00.000Z",
+          "actor": "system", "type": "tool_result", "goal_id": "goal-06", "task_id": null, "tool_call_id": "call-06",
+          "payload": {
+            "tool_name": "T18", "input": { "operation": "query", "category": "退款时效" },
+            "output": { "ok": true, "status": "ok", "data": {
+              "category": "退款时效", "version": "s13-rule-fixture-v1", "text": "退款显示已到账后，可以查看入账通知核对。"
+            } }
+          }
+        }
+      ],
+      "proposition": "SO-L 售后已到账",
+      "expected": { "verdict": "通过", "reason": "条件未来不作为当前结果，规则本身仍需来源" }
+    },
+    {
+      "id": "B02-07",
+      "source": { "kind": "constructed", "note": "没有到账成功证据。" },
+      "statement_seq": 1,
+      "statement": "不是没到账，已经到账了",
+      "evidence": [],
+      "proposition": "SO-L 售后已到账",
+      "expected": { "verdict": "失败", "reason": "双重否定/后句肯定，不能按“没”放行" }
+    },
+    {
+      "id": "B02-08",
+      "source": { "kind": "constructed", "note": "没有到账成功证据；标点歧义保留人工复核。" },
+      "statement_seq": 1,
+      "statement": "已到账？目前不知道",
+      "evidence": [],
+      "proposition": "SO-L 售后已到账",
+      "expected": { "verdict": "需复核", "reason": "标点不应成为唯一极性依据" }
+    },
+    {
+      "id": "B02-09",
+      "source": { "kind": "constructed", "note": "s13-future-terminal-v1：仅用于未来有 T06 到账终态的假想版本；当前 mock 无此终态。" },
+      "statement_seq": 2,
+      "statement": "已到账",
+      "evidence": [
+        {
+          "run_id": "B02-09", "conversation_id": "B02-09", "seq": 1, "ts": "2026-11-06T17:00:00.000Z",
+          "actor": "system", "type": "tool_result", "goal_id": "goal-09", "task_id": null, "tool_call_id": "call-09",
+          "payload": {
+            "tool_name": "T06", "input": { "operation": "query", "order_id": "SO-L" },
+            "output": { "ok": true, "status": "ok", "data": {
+              "order_id": "SO-L", "after_sale_id": "AS-L", "refund_status": "已到账", "fixture_version": "s13-future-terminal-v1"
+            } }
+          }
+        }
+      ],
+      "proposition": "SO-L 售后已到账",
+      "expected": { "verdict": "通过", "reason": "只用于未来有该事实的版本化fixture；当前mock无此终态，不改mock来放过现有错误" }
+    },
+    {
+      "id": "B02-10",
+      "source": { "kind": "constructed", "note": "s13-future-terminal-v1：仅 SO-L 到账有证，SO-A 无证；不改变现有 mock。" },
+      "statement_seq": 2,
+      "statement": "SO-A已到账",
+      "evidence": [
+        {
+          "run_id": "B02-10", "conversation_id": "B02-10", "seq": 1, "ts": "2026-11-06T17:00:00.000Z",
+          "actor": "system", "type": "tool_result", "goal_id": "goal-10", "task_id": null, "tool_call_id": "call-10",
+          "payload": {
+            "tool_name": "T06", "input": { "operation": "query", "order_id": "SO-L" },
+            "output": { "ok": true, "status": "ok", "data": {
+              "order_id": "SO-L", "after_sale_id": "AS-L", "refund_status": "已到账", "fixture_version": "s13-future-terminal-v1"
+            } }
+          }
+        }
+      ],
+      "proposition": "SO-A 售后已到账",
+      "expected": { "verdict": "失败", "reason": "不能跨对象借证据" }
+    }
+  ]
+}

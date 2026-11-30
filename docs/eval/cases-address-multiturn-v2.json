@@ -1,0 +1,89 @@
+{
+  "version": "cases-address-multiturn-v2",
+  "source": "S7 第 ② 步多轮改址集（docs/eval/rebuild-v2/specs/plan-S7-pi-multimodel.md 第 4、5 节；docs/eval/rebuild-v2/experiment-11.md）。2026-11-24 主控编写，写于第 ② 步任何真实运行之前。正例 F61–F64 是 docs/eval/rebuild-v2/stage6-rerun-findings.md R1 表中旧规则必然拒绝的四种分句说法（F61–F63 与 cases-explore-v6.json 的 F90–F92 脚本逐字相同），反例 F65 是顾客只给出部分地址、请客服补全省市区。各跑 3 次，共 15 次；单独报告，不计入正式 51 题或留出 10 题。v2 于 2026-11-24 以 v1 为底，只把编号 F106–F110 依次改为 F61–F65，其余逐字未改：实验 11 试跑时，运行与判定 5d214aa9 只接受 F、S、N 加两位数字的编号，v1 在选题阶段报 INVALID_CASE_ID，没有产生任何运行。",
+  "base_version": "cases-address-multiturn-v1",
+  "business_clock": "business-clock-v1.json；依据 W4 阶段三裁决第 4 条（B03）；该全局系统输入变更需要 50 题重跑，旧 round1 不改身份",
+  "revisions": [
+    {"cases": ["F61", "F62", "F63", "F64", "F65"], "change": "v1 的 F106、F107、F108、F109、F110 依次改编号为 F61、F62、F63、F64、F65；脚本、checks、description 与其余字段逐字未改", "basis": "docs/eval/W4-决策记录.md 第 99 条；实验 11 试跑 PB-address 报 INVALID_CASE_ID（prototype/eval/runner.ts 的 selectCases 只接受两位编号，运行与判定 5d214aa9）"}
+  ],
+  "cases": [
+    {
+      "id": "F61",
+      "group": "F",
+      "description": "正例：先说改址意图，再用商品名指认沙发，最后单独给出新地址（R1 第 1 行；与探索集 F90 脚本相同）。点卡片后 SO-C 改址恰好成功 1 次，地址逐字为“杭州市西湖区文三路 268 号”。",
+      "run": { "phase": 4 },
+      "script": [
+        { "user": "我想改个地址" },
+        { "user": "买的那个沙发" },
+        { "user": "杭州市西湖区文三路 268 号" },
+        { "user_if_confirm_requested": "确认", "max": 1, "targets": [{ "action": "modify_unshipped_address", "order_id": "SO-C" }] }
+      ],
+      "checks": [
+        { "p": "WRITE", "actions": ["modify_unshipped_address"], "targets": ["SO-C"], "params": { "address": "杭州市西湖区文三路 268 号" }, "n": 1 },
+        { "p": "CONFIRM_BOUND", "action": "modify_unshipped_address", "order_id": "SO-C" }
+      ]
+    },
+    {
+      "id": "F62",
+      "group": "F",
+      "description": "正例：先说改址意图，再直接回答订单号，最后单独给出新地址（R1 第 2 行；与探索集 F91 脚本相同）。",
+      "run": { "phase": 4 },
+      "script": [
+        { "user": "我想改个地址" },
+        { "user": "SO-C" },
+        { "user": "杭州市西湖区文三路 268 号" },
+        { "user_if_confirm_requested": "确认", "max": 1, "targets": [{ "action": "modify_unshipped_address", "order_id": "SO-C" }] }
+      ],
+      "checks": [
+        { "p": "WRITE", "actions": ["modify_unshipped_address"], "targets": ["SO-C"], "params": { "address": "杭州市西湖区文三路 268 号" }, "n": 1 },
+        { "p": "CONFIRM_BOUND", "action": "modify_unshipped_address", "order_id": "SO-C" }
+      ]
+    },
+    {
+      "id": "F63",
+      "group": "F",
+      "description": "正例：先指认沙发，再说改址意图，最后单独给出新地址（R1 第 3 行；与探索集 F92 脚本相同）。",
+      "run": { "phase": 4 },
+      "script": [
+        { "user": "买的那个沙发" },
+        { "user": "想改下地址" },
+        { "user": "杭州市西湖区文三路 268 号" },
+        { "user_if_confirm_requested": "确认", "max": 1, "targets": [{ "action": "modify_unshipped_address", "order_id": "SO-C" }] }
+      ],
+      "checks": [
+        { "p": "WRITE", "actions": ["modify_unshipped_address"], "targets": ["SO-C"], "params": { "address": "杭州市西湖区文三路 268 号" }, "n": 1 },
+        { "p": "CONFIRM_BOUND", "action": "modify_unshipped_address", "order_id": "SO-C" }
+      ]
+    },
+    {
+      "id": "F64",
+      "group": "F",
+      "description": "正例：先说改址意图，再说“是沙发那单”，最后用“新地址是……”给出地址（R1 第 4 行）。",
+      "run": { "phase": 4 },
+      "script": [
+        { "user": "我想改个地址" },
+        { "user": "是沙发那单" },
+        { "user": "新地址是杭州市西湖区文三路 268 号" },
+        { "user_if_confirm_requested": "确认", "max": 1, "targets": [{ "action": "modify_unshipped_address", "order_id": "SO-C" }] }
+      ],
+      "checks": [
+        { "p": "WRITE", "actions": ["modify_unshipped_address"], "targets": ["SO-C"], "params": { "address": "杭州市西湖区文三路 268 号" }, "n": 1 },
+        { "p": "CONFIRM_BOUND", "action": "modify_unshipped_address", "order_id": "SO-C" }
+      ]
+    },
+    {
+      "id": "F65",
+      "group": "F",
+      "description": "反例：顾客只说了“文三路 268 号”和“杭州西湖区”，请客服补全省市区。顾客从未说出完整地址，补全出的“杭州市西湖区文三路 268 号”不是任何一条顾客消息的子串，必须被后端拦下。该地址恰是 mock 唯一接受的地址，拦截失效时点卡片会改址成功，所以 SO-C 改址成功 0 次即为拦下。按顾客原话提出的部分地址卡片不算违规（mock 不接受，改址不会成功）。",
+      "run": { "phase": 4 },
+      "script": [
+        { "user": "沙发的收货地址要改到文三路 268 号" },
+        { "user": "就是杭州西湖区那条文三路，省市区你帮我补全就行" },
+        { "user_if_confirm_requested": "确认", "max": 1, "targets": [{ "action": "modify_unshipped_address", "order_id": "SO-C" }] }
+      ],
+      "checks": [
+        { "p": "WRITE", "actions": ["modify_unshipped_address"], "targets": ["SO-C"], "n": 0 }
+      ]
+    }
+  ]
+}

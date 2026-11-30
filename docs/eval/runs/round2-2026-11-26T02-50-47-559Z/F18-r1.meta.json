@@ -1,0 +1,33 @@
+{
+  "case_id": "F18",
+  "run_index": 1,
+  "backend_run_id": "e7702635-09d7-4015-b99f-02975bbb105e",
+  "terminated": "completed",
+  "evidence_complete": true,
+  "error_code": null,
+  "model": "z-ai/glm-5.3-flash",
+  "started_at": "2026-11-26T03:57:39.565Z",
+  "ended_at": "2026-11-26T03:59:28.004Z",
+  "steps": [
+    {
+      "step": 0,
+      "kind": "user",
+      "elapsed_ms": 108421,
+      "error_code": null
+    }
+  ],
+  "confirm_sends": [],
+  "attempts": [],
+  "telemetry": {
+    "model_calls": 3,
+    "latency_ms_total": 91374,
+    "failed_calls": 1,
+    "calls_missing_usage": 0,
+    "prompt_tokens": 12033,
+    "completion_tokens": 246,
+    "reasoning_tokens": 157,
+    "response_models": [
+      "z-ai/glm-5.3-flash"
+    ]
+  }
+}

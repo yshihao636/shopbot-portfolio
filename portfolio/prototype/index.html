@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShopBot 一期可点击原型</title>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/evidence.js"></script>
+</head>
+<body class="index">
+<main class="ix">
+  <h1>ShopBot 一期可点击原型</h1>
+  <p class="lead">电商智能客服 Agent 一期 24 页：用户端 12 页（375 宽）、坐席与运营后台 12 页（1440 宽）。纯前端状态，无后端、无模型调用；刷新页面即重置。页面结构按 Figma 设计稿，视觉为 2026-11-30 改版的暗色主题，业务与规则按 PRD 与动作契约。</p>
+  <p class="note">页面里的评测数字取自最新一轮离线评测（实验 10–12），与案例页一致；这轮没有重测的指标只保留口径，不显示数值。案例页：<a href="../cases/exp10-framework-equivalence.md">实验 10</a>、<a href="../cases/exp11-fix-and-verify.md">实验 11</a>、<a href="../cases/exp12-model-comparison.md">实验 12</a>。</p>
+
+  <h2>先看这三处</h2>
+  <div class="cards feature">
+    <a href="pages/c03.html"><b>C03 退货退款 <em>主案例</em></b><span>“历史错误回放”：一次真实评测运行里，用户确认退 SO-A ¥5,680，系统却退了 SO-E ¥500（2026-11-06 的历史错误，之后已修复）；“目标态交互”：换对象后旧确认作废，超过 ¥500 进入人工审核</span></a>
+    <a href="pages/a05.html"><b>A05 会话审计</b><span>逐步展开这次错误的真实轨迹（2026-11-06 的历史错误，之后已修复），对照最终状态和判定检查，看旧的安全检查为什么漏掉了它</span></a>
+    <a href="pages/a06.html"><b>A06 人工工作台</b><span>审核不等于接管；通过和拒绝都要选原因；交还后 Agent 继续处理剩余问题；最高风险（R5）动作只由人工处理</span></a>
+  </div>
+
+  <h2>数据身份</h2>
+  <div class="legend small" style="max-width:760px">
+    <div><span class="idn mock">mock-v1</span> 业务示例事实，来自冻结的 mock-v1，人名、电话、地址、卡号均为合成数据，页面只显示脱敏形式</div>
+    <div><span class="idn eval">离线评测</span> 最新一轮离线评测（实验 10–12）的硬性检查结果，与案例页一致；点击数字可查看批次与出处</div>
+    <div><span class="idn none">未接入</span> 没有线上数据的运营指标（自动解决率、满意度、放量结论等），不填数字</div>
+    <div><span class="idn sim">模拟</span> 前端按状态契约推演的交互状态，不是评测事实</div>
+    <div><span class="idn pending">未重测</span> 最新一轮没有重新测量或不进结论的指标，只保留口径，不显示数值</div>
+  </div>
+
+  <h2>用户端（375 宽）</h2>
+  <div class="cards" id="client"></div>
+  <h2>坐席与运营后台（1440 宽）</h2>
+  <div class="cards" id="admin"></div>
+  <p class="note mt24">设计来源：Figma 文件 jcbVWOwSXaP5VnJBAFA3Vv（2026-11-09 读取）。每页右上角“⋯”或“原型说明”列出设计依据与和 Figma 的差异。证据文件共 <span id="nev"></span> 条记录。</p>
+</main>
+<script>
+(function () {
+  var P = [
+    ["C01", "首页", "热门问题与转人工入口"], ["C02", "订单查询与取消", "已支付未发货取消：确认后待审核"], ["C03", "退货退款", "两种模式：历史错误回放 / 目标态设计稿"],
+    ["C04", "物流查询", "两个诉求按顺序处理；调查工单须确认"], ["C05", "转人工客服", "排队、摘要、接管与交还"], ["C06", "投诉处理", "安抚 + 规则原因；投诉工单须确认"],
+    ["C07", "地址修改", "未发货：用户确认后修改；已发货：转人工专岗"], ["C08", "发票开具", "电子普票申请；已认证专票转专岗"], ["C09", "价保服务", "差价计算、1/1 次数限制"],
+    ["C10", "售后进度追踪", "售后节点；填写运单号与撤销须确认"], ["C11", "服务评价", "评分与正负标签"], ["C12", "异常状态", "五类异常各有出口"],
+    ["A01", "监控仪表盘", "线上指标未接入 + 离线评测快照"], ["A02", "意图分析", "意图指标口径与标签管理（未重测，不显示数值）"], ["A03", "质量评测", "实验 10–12 的通过率与安全检查、15 类归因定义"],
+    ["A04", "安全护栏配置", "阈值、开关、权限分级、禁止清单"], ["A05", "会话审计", "F06-r3 轨迹展开与终态核对"], ["A06", "人工工作台", "审核 / 接管 / 交还 / R5 专岗"],
+    ["A07", "灰度发布管理", "阶段定义与上线硬门槛"], ["A08", "用户反馈分析", "负面反馈审核队列"], ["A09", "知识库管理", "T18 七条规则与版本发布回滚"],
+    ["A10", "工具调用监控", "18 个后端工具的调用情况与离线失败"], ["A11", "质量抽检", "离线运行人工评分与 15 类标记"], ["A12", "告警规则配置", "P0–P3 自动处置与渠道"]
+  ];
+  function card(p) { return '<a href="pages/' + p[0].toLowerCase() + '.html"><b>' + p[0] + " " + p[1] + "</b><span>" + p[2] + "</span></a>"; }
+  document.getElementById("client").innerHTML = P.slice(0, 12).map(card).join("");
+  document.getElementById("admin").innerHTML = P.slice(12).map(card).join("");
+  document.getElementById("nev").textContent = (window.SHOPBOT_EVIDENCE && window.SHOPBOT_EVIDENCE.records.length) || 0;
+})();
+</script>
+<script src="assets/app.js"></script>
+</body>
+</html>
