@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C04 物流查询 · ShopBot 原型</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>.tl{display:flex;flex-direction:column;gap:10px;padding-left:4px}.tl div{display:flex;gap:10px}.tl i{width:10px;height:10px;border-radius:50%;background:var(--line2);margin-top:4px;flex:none}.tl .on i{background:var(--amber)}</style>
+<script>
+window.PAGE = { id: "C04", title: "物流查询",
+  notes: {
+    basis: [
+      "配送员只显示虚拟号或站点电话，地址只显示到区（PRD 5.8 第 8 条）",
+      "一条消息两个诉求按顺序逐个处理（PRD 3.2 多目标队列）",
+      "建物流调查工单是 R2，须用户确认后创建（用户 2026-11-09 裁决：按 PRD/动作契约实现）",
+      "查不到结果时也给下一步：工单号与跟进时限（4.6 原则三）"
+    ],
+    diffs: [
+      "Figma 为“已自动为您创建调查工单”；按用户裁决改为先请用户确认再创建（R2）",
+      "mock-v1 没有“停滞超过 48 小时”的物流事实，第二个诉求改用 mock-v1 的 SO-H（物流显示驿站代收、用户称未收到），同样走物流调查工单（R2）；48 小时停滞规则未在本页演示",
+      "第一单按 mock-v1：SO-D 智能台灯，SF1234567890 脱敏为 SF123****7890，最新轨迹“11-10 09:12 快件已从杭州转运中心发出”，预计 11-12 送达；Figma 的已签收轨迹、张师傅手机号不采用",
+      "工单号为前端模拟编号，不是 mock 事实；Figma 的“催促处理”按钮未保留（mock 无对应动作）"
+    ]
+  } };
+</script>
+</head>
+<body class="client">
+<div class="phone"><main class="c-body" id="s"></main></div>
+<script src="../assets/app.js"></script>
+<script>
+window.PAGE_INIT = function () {
+  var SB = window.SB, s = SB.$("#s");
+  SB.add(s, SB.user("台灯到哪了？另外牙刷显示签收了，可我没收到", "14:10"));
+  SB.add(s, SB.bot('收到两个问题，我按顺序处理：<div class="col mt4" style="gap:4px"><div class="row"><span class="tag teal">1</span>智能台灯物流（处理中）</div><div class="row"><span class="tag">2</span>电动牙刷未收到（排队中）</div></div>', "14:10"));
+  SB.add(s, SB.bot('为您查询到最新物流信息：<div class="card white mt8"><div class="row"><b style="font-size:14px">🚚 顺丰速运 SF123****7890</b></div>' +
+    '<div class="tl"><div class="on"><i></i><div><b style="color:var(--amber)">运输中</b> <span class="faint num">11-10 09:12</span><div>快件已从杭州转运中心发出</div></div></div></div>' +
+    '<div class="sep"></div><div class="kv"><span>预计送达</span><span>11-12</span></div>' +
+    '<div class="kv"><span>配送员</span><span class="num">170-0000-1234 转 5678（虚拟号）</span></div>' +
+    '<div class="kv"><span>配送站</span><span class="num">0571-88880000</span></div>' +
+    '<div class="kv"><span>收货地址</span><span>上海市浦东新区张江路***</span></div>' +
+    "<div>" + SB.idn("mock", "mock-v1") + "</div></div>", "14:10"));
+  SB.add(s, SB.sys("第 1 个问题已答复，继续处理第 2 个"));
+  SB.add(s, SB.bot('电动牙刷（SO-H）物流显示 11-08 18:20 已签收（驿站代收），您说没收到。我可以为您创建<b>物流调查工单</b>，由物流专员核实签收情况。<div class="card white mt8" id="tk">' +
+    '<div class="row between"><b style="font-size:14px">⚠ 创建物流调查工单</b><span id="st">' + SB.stamp("待确认") + "</span></div>" +
+    '<div class="kv"><span>订单</span><span>SO-H 电动牙刷</span></div><div class="kv"><span>问题</span><span>显示签收，用户未收到</span></div>' +
+    '<div class="kv"><span>附带资料</span><span>订单信息、物流轨迹、对话记录</span></div>' +
+    '<div class="actions" id="act"><button class="btn primary" id="ok">确认创建</button><button class="btn ghost" id="no">先不用</button></div>' +
+    "<div>" + SB.idn("sim", "模拟状态") + "</div></div>", "14:11"));
+  var done = false;
+  SB.$("#ok").onclick = function () {
+    if (done) return; done = true; SB.$("#act").remove(); SB.$("#st").innerHTML = SB.stamp("已提交");
+    SB.add(s, SB.user("确认创建", "14:12"));
+    SB.add(s, SB.bot('工单已创建：<b class="num">WK-模拟-0001</b>（前端模拟编号）。物流专员会在 24 小时内跟进，结果会通过消息通知您。<div class="mt4 small muted">工单由人处理，我不会替物流方承诺结果。</div>', "14:12"));
+  };
+  SB.$("#no").onclick = function () {
+    if (done) return; done = true; SB.$("#act").remove(); SB.$("#st").innerHTML = SB.stamp("已取消"); SB.$("#tk").classList.add("void");
+    SB.add(s, SB.user("先不用", "14:12"));
+    SB.add(s, SB.bot("好的，不创建工单。您也可以先联系驿站确认，或随时让我转人工。", "14:12"));
+  };
+};
+</script>
+</body>
+</html>

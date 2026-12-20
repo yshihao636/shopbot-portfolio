@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A08 用户反馈分析 · ShopBot 原型</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script>
+window.PAGE = { id: "A08", title: "用户反馈分析", crumb: "用户反馈分析",
+  notes: {
+    basis: [
+      "满意度、评分分布和高频标签来自客户端服务评价页（C11）",
+      "负面反馈逐条进审核队列，可回到对应会话查原因（annotations A08-2）",
+      "反馈统计无线上数据，统一显示“未接入 / 暂无真实数据”"
+    ],
+    diffs: [
+      "Figma 的 3.9 / 72.3% / 4.8% / 31.2%、评分分布、情感分析、标签计数与 CONV-8832 等负面反馈均为示例，全部改为“未接入”",
+      "负面反馈审核队列保留交互：放入 1 条模拟条目（对应 C11 选负面标签的场景），可标记处理状态并跳转会话审计"
+    ]
+  } };
+</script>
+</head>
+<body class="admin">
+<main class="a-body">
+  <h1 class="a-title">用户反馈分析</h1>
+  <div class="grid g4">
+    <div class="kpi"><div><div class="lab">整体满意度</div><div class="val"><span class="na">未接入 / 暂无真实数据</span></div></div></div>
+    <div class="kpi"><div><div class="lab">好评率</div><div class="val"><span class="na">未接入 / 暂无真实数据</span></div></div></div>
+    <div class="kpi"><div><div class="lab">差评率</div><div class="val"><span class="na">未接入 / 暂无真实数据</span></div></div></div>
+    <div class="kpi"><div><div class="lab">评价参与率</div><div class="val"><span class="na">未接入 / 暂无真实数据</span></div></div></div>
+  </div>
+  <div class="grid g2">
+    <div class="panel"><h3>评分分布</h3><div class="empty">未接入 / 暂无真实数据</div></div>
+    <div class="panel"><h3>情感分析</h3><div class="empty">未接入 / 暂无真实数据</div></div>
+  </div>
+  <div class="grid g2">
+    <div class="panel"><h3>✓ 正面标签</h3><div class="row wrap"><span class="tag green">回复速度快</span><span class="tag green">解决了问题</span><span class="tag green">态度友好</span><span class="tag green">专业准确</span></div><p class="note mt8">标签来自 C11；计数未接入。</p></div>
+    <div class="panel"><h3>✕ 负面标签</h3><div class="row wrap"><span class="tag red">未解决问题</span><span class="tag red">回复太慢</span></div><p class="note mt8">标签来自 C11；计数未接入。</p></div>
+  </div>
+  <section class="panel" style="padding:0">
+    <div class="row between" style="padding:16px 20px"><h3 style="margin:0">负面反馈审核</h3><div class="pills" data-tabs="f"><button data-tab="all" class="on">全部</button><button data-tab="todo">待处理</button><button data-tab="done">已处理</button></div></div>
+    <table class="t"><thead><tr><th>会话</th><th>评分</th><th>负面标签</th><th>来源</th><th>处理状态</th><th>操作</th></tr></thead><tbody id="tb"></tbody></table>
+  </section>
+</main>
+<script src="../assets/app.js"></script>
+<script>
+window.PAGE_INIT = function () {
+  var SB = window.SB, $ = SB.$, f = "all";
+  var R = [{ conv: "C11 示例会话", score: "2/5", tags: ["未解决问题"], st: "待处理" }];
+  function draw() {
+    var rows = R.filter(function (r) { return f === "all" || (f === "todo" ? r.st !== "已处理" : r.st === "已处理"); });
+    $("#tb").innerHTML = rows.map(function (r, i) {
+      return '<tr><td><a href="a05.html" style="color:var(--teal-d)">' + r.conv + "</a></td><td>" + r.score + "</td><td>" + r.tags.map(function (t) { return '<span class="tag red">' + t + "</span>"; }).join(" ") + "</td><td>" + SB.idn("sim", "模拟") + '</td><td><span class="tag ' + (r.st === "已处理" ? "green" : r.st === "已标记" ? "red" : "orange") + '">' + r.st + '</span></td><td><button class="btn ghost sm" data-i="' + i + '" data-a="已标记">标记问题</button> <button class="btn ghost sm" data-i="' + i + '" data-a="已处理">处理完成</button></td></tr>';
+    }).join("") || '<tr><td colspan="6"><div class="empty">该分类下暂无反馈</div></td></tr>';
+  }
+  $("#tb").addEventListener("click", function (e) { var b = e.target.closest("[data-a]"); if (!b) return; R[+b.getAttribute("data-i")].st = b.getAttribute("data-a"); draw(); });
+  document.querySelector("[data-tabs=f]").addEventListener("tabchange", function (e) { f = e.detail; draw(); });
+  draw();
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C02 订单查询与取消 · ShopBot 原型</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script>
+window.PAGE = { id: "C02", title: "订单查询与取消",
+  notes: {
+    basis: [
+      "先查后办：先展示订单状态时间线，再判断能否取消（PRD 4.6 原则一）",
+      "已支付未发货的取消是写操作：列出金额、退款方式、到账时间，等用户确认才执行（4.6 原则二）",
+      "确认绑定这一单、这一金额；取消后永不执行（动作契约 3.2）",
+      "取消已支付未发货订单为 R4：金额 ¥3,299 超过阈值 ¥500，确认后进入待审核（动作契约 1.2）"
+    ],
+    diffs: [
+      "业务数据按 mock-v1：Figma 为 SO20260709-3847 北欧简约三人沙发 AF-2890 ¥4,299、微信支付；本页为 SO-C 北欧三人沙发 ¥3,299、招商银行储蓄卡尾号 5678",
+      "Figma 确认后直接取消；按动作契约，¥3,299 超阈值，确认后为“待审核”",
+      "时间线只显示 mock-v1 已有的“仓库拣货中（未发货）”，Figma 中的提交/支付时间点 mock 无数据，未显示具体时间",
+      "按钮文案沿用 Figma（确认取消 / 再想想）；“再想想”对应任务取消"
+    ]
+  } };
+</script>
+</head>
+<body class="client">
+<div class="phone">
+  <main class="c-body" id="s">
+    <div class="sys" style="background:none;border:0">今天 14:00</div>
+  </main>
+</div>
+<script src="../assets/app.js"></script>
+<script>
+window.PAGE_INIT = function () {
+  var SB = window.SB, s = SB.$("#s");
+  SB.add(s, SB.user("我的订单到哪了？", "14:05"));
+  SB.add(s, SB.bot('已为您查询到最近的订单：<div class="card white mt8">' +
+    '<div class="bar"><i style="width:45%"></i></div><div class="faint num">SO-C</div><div style="font-size:14px">北欧三人沙发</div>' +
+    '<div class="kv"><span>实付</span><span class="num" style="font-weight:700;color:var(--ink);font-size:14px">¥3,299.00</span></div>' +
+    '<div class="col" style="gap:6px">' +
+    '<div class="row"><span class="dot"></span>订单提交</div><div class="row"><span class="dot"></span>支付成功</div>' +
+    '<div class="row"><span class="dot" style="background:var(--amber)"></span>仓库拣货中 <span class="tag amber">处理中</span></div>' +
+    '<div class="row faint"><span class="dot" style="background:var(--line2)"></span>等待发货</div><div class="row faint"><span class="dot" style="background:var(--line2)"></span>已签收</div></div>' +
+    '<div>' + SB.idn("mock", "mock-v1") + "</div></div>", "14:05"));
+  SB.add(s, '<div class="col" id="ask"><div class="quick" style="margin-left:36px"><button id="wantCancel">不想要了，帮我取消</button></div></div>');
+  var state = "none";
+  SB.$("#wantCancel").onclick = function () {
+    SB.$("#ask").remove();
+    SB.add(s, SB.user("不想要了，帮我取消", "14:06"));
+    state = "待确认";
+    SB.add(s, SB.bot('该订单已支付但尚未发货，可以为您取消。取消后退款按原支付方式退回。<div class="card white mt8" id="cc" style="border-color:var(--amber-line)">' +
+      '<div class="row between"><b style="font-size:14px">⚠ 取消订单确认</b><span id="st">' + SB.stamp("待确认") + "</span></div>" +
+      '<div class="kv"><span>订单</span><span class="num">SO-C 北欧三人沙发</span></div>' +
+      '<div class="kv"><span>订单金额</span><span class="num">¥3,299.00</span></div>' +
+      '<div class="kv"><span>退款方式</span><span>原路退回（招商银行储蓄卡尾号 5678）</span></div>' +
+      '<div class="kv"><span>预计到账</span><span>审核通过后 1–3 个工作日</span></div>' +
+      '<div class="risk warn"><div><b>需人工审核</b><p>金额超过单笔自动退款阈值 ¥500，确认后由客服审核再执行</p></div></div>' +
+      '<div class="actions" id="act"><button class="btn" style="background:var(--red);color:#1f2733" id="ok">确认取消</button><button class="btn ghost" id="no">再想想</button></div>' +
+      '<div>' + SB.idn("sim", "模拟状态") + "</div></div>", "14:06"));
+    SB.$("#ok").onclick = function () {
+      if (state !== "待确认") return; state = "待审核";
+      SB.$("#st").innerHTML = SB.stamp("待审核"); SB.$("#act").remove();
+      SB.add(s, SB.user("确认取消", "14:07"));
+      SB.add(s, SB.bot("已收到确认。取消申请已进入人工审核，审核通过后订单关闭并原路退款 ¥3,299.00；结果出来我会告诉您。" +
+        '<div class="steps"><div class="st done"><i>✓</i>已确认</div><div class="ln done"></div><div class="st cur"><i></i>人工审核</div><div class="ln"></div><div class="st"><i></i>订单关闭</div><div class="ln"></div><div class="st"><i></i>退款到账</div></div>', "14:07"));
+    };
+    SB.$("#no").onclick = function () {
+      if (state !== "待确认") return; state = "已取消";
+      SB.$("#st").innerHTML = SB.stamp("已取消"); SB.$("#act").remove(); SB.$("#cc").classList.add("void");
+      SB.add(s, SB.user("再想想", "14:07"));
+      SB.add(s, SB.bot("好的，订单保持不变，这次取消请求已作废，不会执行。需要时再告诉我。", "14:07"));
+    };
+  };
+};
+</script>
+</body>
+</html>

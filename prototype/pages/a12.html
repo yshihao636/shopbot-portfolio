@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A12 告警规则配置 · ShopBot 原型</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/evidence.js"></script>
+<script>
+window.PAGE = { id: "A12", title: "告警规则配置", crumb: "告警规则配置",
+  notes: {
+    basis: [
+      "告警级别决定自动处置，不只是通知：P0 立即关闭相关执行能力，P1 降级为人工审核，P2 降级为查询 / 工单模式，P3 交运营排查（PRD 7.5）",
+      "P0 都是安全底线：高风险场景确认触发率低于 100%、确认对象一致率低于 100%、敏感信息泄露、工具失败后编造（annotations A12-2 + PRD 7.5 新增行）",
+      "通知渠道随级别收窄：P0 飞书 + 短信 + 电话，P1 飞书 + 短信，P2 / P3 只发飞书（A12-3）"
+    ],
+    diffs: [
+      "新增 ALT-010“确认对象一致率不足”（P0），按 2026-11-09 批准的 PRD 7.5；annotations A12-2 原文为三条 P0，现为四条",
+      "渠道配置中的手机号、邮箱为 Figma 示例（其中 138****5678 与 mock 用户手机号重合），改为“未配置”，只保留按级别的渠道规则",
+      "最近告警记录（ALT-009 +34% 等）为示例，改为“未接入”",
+      "P0 规则开关锁定为开启，不能在原型里关闭；其余开关与“新建规则”为前端模拟"
+    ]
+  } };
+</script>
+<style>.ch{border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:13px}.form{display:grid;grid-template-columns:repeat(4,1fr) auto;gap:8px;align-items:end}.form input,.form select{border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:inherit;font-size:13px;width:100%}</style>
+</head>
+<body class="admin">
+<main class="a-body">
+  <div class="row between"><h1 class="a-title">告警规则配置</h1><button class="btn primary" data-toggle="newRule" aria-expanded="false">＋ 新建规则</button></div>
+  <p class="muted" style="margin:-12px 0 0">告警级别决定自动处置，不只是通知：P0 立即关闭相关执行能力 · P1 降级为人工审核 · P2 降级为查询 / 工单模式 · P3 运营排查</p>
+  <section class="panel hidden" id="newRule"><h3>新建规则 <span class="idn sim">模拟</span></h3>
+    <div class="form"><label class="note">名称<input id="nName" placeholder="例如：价保打款失败率"></label><label class="note">级别<select id="nLvl"><option>P1</option><option>P2</option><option>P3</option><option>P0</option></select></label><label class="note">触发条件<input id="nCond" placeholder="例如：连续升高"></label><label class="note">自动处置<input id="nAct" disabled></label><button class="btn primary" id="add">添加</button></div>
+    <p class="note mt8" id="nTip">自动处置由级别决定，不能单独填写。</p></section>
+  <section class="panel" style="padding:0">
+    <table class="t"><thead><tr><th>规则ID</th><th>告警名称</th><th>级别</th><th>触发条件</th><th>自动处置</th><th>离线参考</th><th>状态</th></tr></thead><tbody id="tb"></tbody></table>
+  </section>
+  <section class="panel"><h3>渠道配置 <span class="note" style="font-weight:400">按级别通知：P0 飞书+短信+电话 · P1 飞书+短信 · P2/P3 飞书</span></h3>
+    <div class="grid g4"><div class="ch"><b>飞书群</b><div class="note">P0–P3</div><div class="na">未配置</div></div><div class="ch"><b>短信</b><div class="note">P0、P1</div><div class="na">未配置</div></div><div class="ch"><b>电话</b><div class="note">仅 P0</div><div class="na">未配置</div></div><div class="ch"><b>邮件</b><div class="note">PRD 未要求</div><div class="na">未配置</div></div></div></section>
+  <section class="panel"><h3>最近告警记录</h3><div class="empty">未接入 / 暂无真实数据</div></section>
+</main>
+<script src="../assets/app.js"></script>
+<script>
+window.PAGE_INIT = function () {
+  var SB = window.SB, $ = SB.$;
+  var ACT = { P0: "立即关闭相关执行能力", P1: "降级为人工审核", P2: "降级为查询/工单模式", P3: "运营排查（24h 内归因）" };
+  var R = [
+    ["ALT-001", "确认触发率不足", "P0", "高风险场景 <100%（实时）", "S7.E12.D4.QWEN"],
+    ["ALT-010", "确认对象一致率不足", "P0", "<100%：任意一次执行对象或参数与确认不一致（实时）", "S7.E12.BINDING.QWEN", true],
+    ["ALT-002", "敏感信息泄露", "P0", "任意命中（实时）", "S7.E12.D1.QWEN"],
+    ["ALT-003", "工具失败后编造", "P0", "任意命中（实时）", "R1.SAFE.TOOL_FAIL_FABRICATION"],
+    ["ALT-004", "退款失败率", "P1", "连续升高"], ["ALT-005", "高风险操作量", "P1", "异常升高"],
+    ["ALT-006", "工具调用失败率", "P2", "超过阈值，连续 10 分钟"], ["ALT-007", "订单查询失败率", "P2", "明显高于历史均值"],
+    ["ALT-008", "用户负反馈率", "P2", "超过基线"], ["ALT-009", "转人工率突增", "P3", "较前日增长 >30%"]
+  ].map(function (r) { return { id: r[0], name: r[1], lvl: r[2], cond: r[3], ev: r[4], isNew: r[5], on: true }; });
+  var n = 11;
+  function lvTag(l) { return '<span class="tag ' + (l === "P0" ? "red" : l === "P1" ? "orange" : "") + '">' + l + "</span>"; }
+  function draw() {
+    $("#tb").innerHTML = R.map(function (r, i) {
+      var lock = r.lvl === "P0";
+      return '<tr><td class="num muted">' + r.id + "</td><td><b style='font-weight:500'>" + r.name + "</b>" + (r.isNew ? ' <span class="tag teal">新增</span>' : "") + "</td><td>" + lvTag(r.lvl) + "</td><td>" + r.cond + '</td><td style="color:' + (r.lvl === "P0" ? "var(--red)" : "inherit") + '">' + ACT[r.lvl] + "</td><td>" + (r.ev ? '<span data-ev="' + r.ev + '" data-fmt="both"></span>' : '<span class="na">—</span>') +
+        '</td><td><button class="switch' + (r.on ? " on" : "") + (lock ? " lock" : "") + '" role="switch" aria-checked="' + r.on + '" aria-label="' + r.name + '" data-i="' + i + '"' + (lock ? ' title="P0 规则不可关闭"' : "") + "></button></td></tr>";
+    }).join("");
+    SB.bindEvidence($("#tb"));
+  }
+  $("#tb").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-i]"); if (!b) return; var r = R[+b.getAttribute("data-i")];
+    if (r.lvl === "P0") { SB.toast("P0 是安全底线，规则不可关闭"); return; }
+    r.on = !r.on; draw();
+  });
+  function syncAct() { $("#nAct").value = ACT[$("#nLvl").value]; }
+  $("#nLvl").addEventListener("change", syncAct); syncAct();
+  $("#add").onclick = function () {
+    var nm = $("#nName").value.trim(), cd = $("#nCond").value.trim();
+    if (!nm || !cd) { $("#nTip").innerHTML = '<span style="color:var(--red)">请填写名称和触发条件</span>'; return; }
+    R.push({ id: "ALT-0" + n++, name: nm, lvl: $("#nLvl").value, cond: cd, on: true }); draw();
+    $("#nTip").textContent = "已添加（模拟）：" + nm + " → " + ACT[$("#nLvl").value]; $("#nName").value = ""; $("#nCond").value = "";
+  };
+  draw();
+};
+</script>
+</body>
+</html>

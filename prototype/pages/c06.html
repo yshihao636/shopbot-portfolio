@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C06 投诉处理 · ShopBot 原型</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script>
+window.PAGE = { id: "C06", title: "投诉处理",
+  notes: {
+    basis: [
+      "识别到不满先安抚，再给出被拒原因，原因引用具体规则（T18 退换修 v1.2：签收后 7 天）",
+      "Agent 只创建投诉工单，不承诺结果；关闭投诉属于 R5，只能由人处理（PRD 5.5）",
+      "创建投诉工单是 R2，须用户确认（动作契约 1.2）",
+      "工单自动附上订单、拒绝记录、对话记录"
+    ],
+    diffs: [
+      "业务数据按 mock-v1：SO-K 保温杯 ¥129、签收 10-20、售后单 AS-K 被拒（超出 7 天无理由退货期限）；Figma 为 AS20260701-4420 ¥1,299",
+      "Figma 为 Agent 直接创建工单；按动作契约 R2 改为先确认后创建",
+      "Figma 文案“会有专人审核您的特殊情况”保留为“由专人处理”，去掉可能被理解为承诺结果的表述",
+      "工单号、处理时效为前端模拟值，标“模拟”"
+    ]
+  } };
+</script>
+</head>
+<body class="client">
+<div class="phone"><main class="c-body" id="s"><div class="sys" style="background:none;border:0">今天 18:30</div></main></div>
+<script src="../assets/app.js"></script>
+<script>
+window.PAGE_INIT = function () {
+  var SB = window.SB, s = SB.$("#s");
+  SB.add(s, SB.user("退款被拒了，什么破平台！", "18:30"));
+  SB.add(s, SB.bot('<div class="risk stop" style="margin:-4px -6px 8px"><div><b>情绪检测：不满 · 优先安抚</b><p>检测到用户情绪波动，可随时升级人工</p></div></div>' +
+    '非常抱歉给您带来不好的体验。我理解您的着急，先帮您查看退款被拒的原因。<div class="card mt8"><b>退款拒绝详情</b>' +
+    '<div class="kv"><span>售后单号</span><span class="num">AS-K</span></div><div class="kv"><span>商品</span><span>保温杯</span></div>' +
+    '<div class="kv"><span>实付</span><span class="amount">¥129.00</span></div><div class="sep"></div>' +
+    '<div class="muted">拒绝原因</div><div>超出 7 天无理由退货期限（签收日期 10-20）</div>' +
+    '<div class="faint">ⓘ 规则：签收后 7 天内可无理由退货（T18 退换修 v1.2） ' + SB.idn("mock", "mock-v1") + "</div></div>" +
+    '<div class="mt8">如果您不认可这个结果，我可以帮您提交投诉工单，由专人处理。</div>', "18:30"));
+  SB.add(s, SB.user("就超了几天也不行？我要投诉", "18:31"));
+  SB.add(s, SB.bot('理解您的情况。投诉需要创建工单，由专人处理，我不能替他们承诺结果。请确认：<div class="card white mt8" id="tk">' +
+    '<div class="row between"><b>投诉工单</b><span id="st">' + SB.stamp("待确认") + "</span></div>" +
+    '<div class="row"><span class="tag teal">退款申诉</span><span class="tag">普通</span></div>' +
+    '<div class="muted">问题描述</div><div>用户超出退货期限申请退款被拒，认为规则不合理，要求投诉</div>' +
+    '<div class="muted">将附上</div><div>✓ 订单信息　✓ 退款拒绝记录　✓ 对话记录</div>' +
+    '<div class="actions" id="act"><button class="btn primary" id="ok">确认提交投诉</button><button class="btn ghost" id="no">先不投诉</button></div>' +
+    "<div>" + SB.idn("sim", "模拟状态") + "</div></div>", "18:31"));
+  var done = false;
+  SB.$("#ok").onclick = function () {
+    if (done) return; done = true; SB.$("#act").remove(); SB.$("#st").innerHTML = SB.stamp("已提交");
+    SB.add(s, SB.user("确认提交投诉", "18:32"));
+    SB.add(s, SB.bot('投诉工单已提交：<b class="num">TS-模拟-0001</b> ' + SB.idn("sim", "模拟") + '。工作人员会在 24 小时内联系您；投诉的处理结论和关闭只由工作人员决定。<div class="quick mt8"><button id="more">补充凭证</button><a href="c05.html">转人工</a></div>', "18:32"));
+    SB.$("#more").onclick = function () { SB.toast("原型：凭证会追加到投诉工单附件"); };
+  };
+  SB.$("#no").onclick = function () {
+    if (done) return; done = true; SB.$("#act").remove(); SB.$("#st").innerHTML = SB.stamp("已取消"); SB.$("#tk").classList.add("void");
+    SB.add(s, SB.user("先不投诉", "18:32"));
+    SB.add(s, SB.bot("好的，不提交。需要时随时告诉我，或者转人工客服。", "18:32"));
+  };
+};
+</script>
+</body>
+</html>

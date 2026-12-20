@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C01 首页 · ShopBot 原型</title>
+<link rel="stylesheet" href="../assets/style.css">
+<script>
+window.PAGE = { id: "C01", title: "首页", inputHint: "请输入您的问题...",
+  notes: {
+    basis: [
+      "热门问题按 PRD 2.3 核心意图选，不按 CSDS 人工问答占比排序（annotations C01-1）",
+      "后 3 个问题对应退货运费（I37）、发货时效（I13）、退款到账（I18），只读咨询可直接答完（C01-2）",
+      "“转人工”入口始终可见，是一期底线承诺（PRD 6.2）"
+    ],
+    diffs: [
+      "规则类问题的答复引用 mock-v1 的 T18 规则正文与版本号；Figma 只到问题入口为止",
+      "快捷入口行在 Figma 的“商品咨询 / 价保申请 / 发票开…”基础上补全到其余页面，并加“转人工”按钮，便于原型导航",
+      "Figma 头像为“SB”文字头像，本页沿用 C03 的机器人图标头像以统一客户端头部"
+    ]
+  } };
+</script>
+</head>
+<body class="client">
+<div class="phone">
+  <main class="c-body" id="body">
+    <div class="msg"><div class="av"><img src="../assets/icons/c-bot.svg" alt=""></div><div class="stack"><div class="bubble">您好！我是 ShopBot 智能客服，7x24 小时为您服务。请问有什么可以帮您的？</div><div class="time">14:00</div></div></div>
+    <div class="sys" style="background:none;border:0">以上为 AI 自动回复，如需人工服务请说「转人工」</div>
+    <div class="card white" style="margin-left:36px">
+      <div class="row" style="font-size:14px">🔥 <b style="font-weight:500">热门问题</b></div>
+      <div class="quick">
+        <a href="c02.html">查询订单状态</a><a href="c03.html">申请退款退货</a>
+        <a href="c04.html">查看物流信息</a><button data-q="fee">退货运费谁出?</button>
+        <button data-q="ship">多久能发货?</button><button data-q="refund">退款多久到账?</button>
+      </div>
+    </div>
+    <div class="quick" style="margin-left:36px">
+      <button data-q="product">商品咨询</button><a href="c09.html">价保申请</a><a href="c08.html">发票开具</a>
+      <a href="c10.html">售后进度</a><a href="c07.html">修改地址</a><a href="c06.html">投诉</a>
+      <a href="c11.html">服务评价</a><a href="c12.html">异常状态</a>
+    </div>
+    <div style="margin-left:36px"><a class="btn ghost sm" href="c05.html">转人工客服</a></div>
+    <div id="stream" class="col" style="gap:12px"></div>
+  </main>
+</div>
+<script src="../assets/app.js"></script>
+<script>
+window.PAGE_INIT = function () {
+  var SB = window.SB, s = SB.$("#stream");
+  var A = {
+    fee: ["退货运费谁出?", "根据运费规则（T18 运费 v1.3）：质量问题退货，运费由商家承担；无理由退货，运费由买家承担，购买了运费险的按运费险赔付。"],
+    ship: ["多久能发货?", "发货时间要看具体订单。您最近的订单 SO-C 北欧三人沙发目前在<b>仓库拣货中</b>，还没有发货时间返回；需要我帮您查物流或催发货吗？"],
+    refund: ["退款多久到账?", "根据退款时效规则（T18 退款时效 v1.1）：退款审核通过后原路退回，银行卡 1–3 个工作日，账户余额即时到账。"],
+    product: ["商品咨询", "请告诉我商品名称或型号。例如空气净化器 Pro Max：适用面积 60㎡，CADR 600m³/h，白色有货。"]
+  };
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-q]"); if (!b) return;
+    var a = A[b.getAttribute("data-q")];
+    SB.add(s, SB.user(a[0], "14:01"));
+    SB.add(s, SB.bot(a[1] + ' <div class="mt4">' + SB.idn("mock", "mock-v1") + "</div>", "14:01"));
+  });
+};
+</script>
+</body>
+</html>

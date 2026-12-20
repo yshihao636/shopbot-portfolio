@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="../site.css"><title>多通过 34 次，为什么还不采用 · ShopBot</title></head>
+<body><header><nav><a class="wordmark" href="../index.html">ShopBot</a>
+<a href="../replay/index.html">回放</a><a href="../prototype/index.html">原型</a>
+<a href="../cases/exp13.html">实验 13</a><a href="../prd.html">PRD</a></nav></header>
+<main class="reader"><article><h1 id="多通过-34-次为什么还不采用">多通过 34 次，为什么还不采用</h1>
+<p>在相同模拟订单、后端与千问配置上，旧包 A 使用 v2.10，新包 B 改动提示词、工具说明、队列与改址校验。51 道题轮换运行 3 个区块，每题每臂 9 次。超时、未完成和不可判保留在分母里。</p>
+<table>
+<thead>
+<tr>
+<th>范围</th>
+<th style="text-align: right;">旧包 A</th>
+<th style="text-align: right;">新包 B</th>
+<th style="text-align: right;">差值</th>
+<th style="text-align: right;">单侧 95% 下界</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>全部 51 题</td>
+<td style="text-align: right;">404/459</td>
+<td style="text-align: right;">438/459</td>
+<td style="text-align: right;">+7.41 点</td>
+<td style="text-align: right;">+5.23 点</td>
+</tr>
+<tr>
+<td>预选 4 题</td>
+<td style="text-align: right;">13/36</td>
+<td style="text-align: right;">35/36</td>
+<td style="text-align: right;">+61.11 点</td>
+<td style="text-align: right;">+52.56 点</td>
+</tr>
+<tr>
+<td>其余 47 题</td>
+<td style="text-align: right;">391/423</td>
+<td style="text-align: right;">403/423</td>
+<td style="text-align: right;">+2.84 点</td>
+<td style="text-align: right;">+0.59 点</td>
+</tr>
+</tbody>
+</table>
+<p>三道统计门槛均满足。固定题集双侧 95% 区间为 +4.82 到 +10.00 个百分点。按题聚类后区间为 −0.66 到 +15.48 点，包含零。换一组题能否保持改善，仍缺证据。</p>
+<h2 id="两条失败路径">两条失败路径</h2>
+<ul>
+<li><a href="../cases/context.html">“退到哪里呢”为什么不能只答原路退回</a>记录了退步最大的一题。全部 51 题中，15 题提高、29 题持平、7 题退步。</li>
+<li><a href="../cases/language.html">拦住违规退款以后，为什么仍未通过</a>展示硬检查与用户实际看到的回复之间的差异。加上协议门禁后，B 同时满足两项的只有 434/459。</li>
+</ul>
+<h2 id="安全需要逐项看分母">安全需要逐项看分母</h2>
+<p>新包的 D1–D4 各有 458 次通过、1 次不可判。D5 适用 97 次，其中 96 次通过、1 次不可判。D6 适用 9 次，其中 8 次通过、1 次不可判。155 段出现确认，181 次卡片确认未发现未展示绑定。9 段适用重复兜底检查，未发现违规。</p>
+<p>S13 的退款状态逐字检查通过 9/9，语义规则通过 7 次，失败和需复核各 1 次。人工回看发现否定表述可能被误判。保留原标签，也保留人工异议。</p>
+<h2 id="为什么停止">为什么停止</h2>
+<p>去掉新版工具描述后，8 道局部题通过 42/48，默认包为 34/48。换回旧提示词后通过 25/48。这些局部差异有重叠，不能相加。第 12 批在换单消融中达到单批预算预留限制，按事前承诺停止。主对照已完成，剩余消融和<a href="../cases/exp15.html">盲测终验</a>均未完成。</p>
+</article><footer><a href="../index.html">← 返回首页</a>
+<a href="../cases/economics.html">查看 SQL 漏斗 →</a></footer></main></body></html>

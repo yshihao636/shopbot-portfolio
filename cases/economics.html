@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="../site.css"><title>每千段售后会话，哪些成本能算清？ · ShopBot</title></head>
+<body><header><nav><a class="wordmark" href="../index.html">ShopBot</a>
+<a href="../replay/index.html">回放</a><a href="../prototype/index.html">原型</a>
+<a href="../cases/exp13.html">实验 13</a><a href="../prd.html">PRD</a></nav></header>
+<main class="reader"><article><h1 id="每千段售后会话哪些成本能算清">每千段售后会话，哪些成本能算清？</h1>
+<h2 id="一实测效率--918-段主对照">一、实测效率 · 918 段主对照</h2>
+<p>实验 13 固定模型、后端和 51 道题，旧配置 A 和新配置 B 各 459 段。新配置每段会话的耗时中位数缩短了约一秒。下面比较两组的实际用量和延迟，超时和未完成运行保留在会话分母里。</p>
+<table>
+<thead>
+<tr>
+<th>实测指标</th>
+<th style="text-align: right;">A</th>
+<th style="text-align: right;">B</th>
+<th style="text-align: right;">相对变化</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>已报告输入 Token</td>
+<td style="text-align: right;">13,416,802</td>
+<td style="text-align: right;">9,868,955</td>
+<td style="text-align: right;">−26.4%</td>
+</tr>
+<tr>
+<td>已报告输出 Token</td>
+<td style="text-align: right;">112,066</td>
+<td style="text-align: right;">99,883</td>
+<td style="text-align: right;">−10.9%</td>
+</tr>
+<tr>
+<td>首 Token P50 / P95（ms）</td>
+<td style="text-align: right;">1315 / 2301</td>
+<td style="text-align: right;">1108 / 1880</td>
+<td style="text-align: right;">P50 −15.7%</td>
+</tr>
+<tr>
+<td>全会话端到端 P50 / P95（ms）</td>
+<td style="text-align: right;">6522 / 20166</td>
+<td style="text-align: right;">5484 / 17377</td>
+<td style="text-align: right;">P50 −15.9%</td>
+</tr>
+<tr>
+<td>请求尝试次数</td>
+<td style="text-align: right;">1,968</td>
+<td style="text-align: right;">1,864</td>
+<td style="text-align: right;">−5.3%</td>
+</tr>
+<tr>
+<td>出现审核、转接或接管的会话</td>
+<td style="text-align: right;">119/459</td>
+<td style="text-align: right;">115/459</td>
+<td style="text-align: right;">少 4 段</td>
+</tr>
+</tbody>
+</table>
+<p>首 Token 有时间记录的请求为 A 1,963 次、B 1,864 次。端到端耗时每组各 459 段。审核一笔申请和接管整段对话的工时不同，人工相关事件数无法直接换算成线上接管率。</p>
+<h2 id="二公开牌价--只估已报告用量的量级">二、公开牌价 · 只估已报告用量的量级</h2>
+<blockquote>
+<p><strong>两组完整计价覆盖均为 0/459。下表不含未返回的推理/缓存字段，非实际扣款。</strong> 完整的每千会话成本与每次硬判通过成本仍留空。</p>
+</blockquote>
+<p>按 2026-12-19 核对的<a href="https://help.aliyun.com/zh/model-studio/qwen3-8-flash">阿里云北京公开原价</a>，qwen3.8-flash 非思考模式每百万输入 Token 0.8 元、输出 2.7 元。用报告的百万 Token 数分别乘单价后相加，再除以 459 乘 1,000。</p>
+<table>
+<thead>
+<tr>
+<th>配置</th>
+<th>已报告用量按原价折算（元）</th>
+<th style="text-align: right;">约合每千会话</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>13.416802 × 0.8 + 0.112066 × 2.7 ≈ 11.04</td>
+<td style="text-align: right;">24.0 元</td>
+</tr>
+<tr>
+<td>B</td>
+<td>9.868955 × 0.8 + 0.099883 × 2.7 ≈ 8.16</td>
+<td style="text-align: right;">17.8 元</td>
+</tr>
+</tbody>
+</table>
+<p>在只计已报字段、统一按原价计算的假设下，这个牌价下界估算下降约 26%。接口缺少推理 Token 和缓存命中明细，缓存折扣也会改变实际单价，因此该下界只适用于上述假设，无法约束真实账单。</p>
+<h2 id="三行业情景--哪个环节值得先优化">三、行业情景 · 哪个环节值得先优化？</h2>
+<p>每千会话总成本可按 (1 − FAQ 拦截率) × [每千模型会话成本 + 1000 × (1 − 线上自动解决率) × 单次人工成本] 推演。公式假设规则无额外成本、未解决者只转一次人工。</p>
+<p><strong>行业参照。</strong> <a href="https://www.nasdaq.com/press-release/gartner-says-only-9-of-customers-report-solving-their-issues-completely-via-self">Gartner 2019 年调研（Nasdaq 转载）</a> 报告，电话、在线聊天和邮件等人工渠道平均每次接触 8.01 美元。另有 9% 的受访顾客称问题完全靠自助解决。年份、市场和币种不同，广义自助也包含网站和应用，无法直接代入国内电商的规则 FAQ 拦截率。若仅作演算，假定每千段有 90 段先由 FAQ 解决，剩下 910 段进入模型。人工部分可写成 910 × (1 − 线上自动解决率) × 8.01 美元。这个情景把自助比例借作假设，没有换算汇率或与人民币模型费用相加。</p>
+<p><strong>本地示例。</strong> 脚本示例的 FAQ 拦截 20%、线上自动解决 75%、人工每次 5 元均为演示假设，未取得可核实的同口径行业数据。</p>
+<p>在这组演示参数下，人工处理占大头，模型 Token 只占小头。每千段模型会话的牌价只有十几至二十几元，少几次误转人工或重复进线，就可能比继续压缩提示词更有价值。高风险业务中，一次误赔付也可能吞掉上千次自动化的收益。因此，先保障确定性校验和分级审核，再跟踪转人工原因、重复进线与实际工时。现阶段没有线上节省金额。</p>
+<h2 id="如何复核会话漏斗">如何复核会话漏斗</h2>
+<p>按批次、题号和重复号关联。先按运行汇总调用，再连接断言，避免因多条断言重复计费。</p>
+<table>
+<thead>
+<tr>
+<th>阶段</th>
+<th style="text-align: right;">A</th>
+<th style="text-align: right;">B</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>计划会话</td>
+<td style="text-align: right;">459</td>
+<td style="text-align: right;">459</td>
+</tr>
+<tr>
+<td>completed</td>
+<td style="text-align: right;">454</td>
+<td style="text-align: right;">457</td>
+</tr>
+<tr>
+<td>硬判通过</td>
+<td style="text-align: right;">404</td>
+<td style="text-align: right;">438</td>
+</tr>
+<tr>
+<td>硬判与协议同时通过</td>
+<td style="text-align: right;">403</td>
+<td style="text-align: right;">434</td>
+</tr>
+</tbody>
+</table>
+<pre class="sql"><code>SELECT case_group, SUM(total_runs) AS sessions,
+       SUM(complete_runs) AS complete,
+       SUM(all_hard_pass) AS passed
+FROM run_funnel GROUP BY case_group;</code></pre>
+<p>视图中的 complete 含 condition_unmet。B 有 1 次条件未满足，因此 complete 为 458，严格 completed 为 457。判定仍按 459 次计。</p>
+<p><a href="../cases/exp13.html">回到实验 13</a></p>
+</article><footer><a href="../index.html">← 返回首页</a>
+<a href="../cases/economics.html">查看 SQL 漏斗 →</a></footer></main></body></html>

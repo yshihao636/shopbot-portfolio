@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="../site.css"><title>“退到哪里呢”背后有一笔订单 · ShopBot</title></head>
+<body><header><nav><a class="wordmark" href="../index.html">ShopBot</a>
+<a href="../replay/index.html">回放</a><a href="../prototype/index.html">原型</a>
+<a href="../cases/exp13.html">实验 13</a><a href="../prd.html">PRD</a></nav></header>
+<main class="reader"><article><h1 id="退到哪里呢背后有一笔订单">“退到哪里呢”背后有一笔订单</h1>
+<p>顾客从订单详情页进入，界面已给出订单号。顾客想知道这笔款退到哪张卡。只介绍一般规则，顾客还得自己找一次订单号。</p>
+<h2 id="旧包如何办成">旧包如何办成</h2>
+<p>实验 13 的 A1，N04 第 1 次。模型把界面单号交给 T06 查询。工具返回原支付渠道，回复说明退款已发起，并给出脱敏卡尾号。顾客可以确认该查哪张卡。</p>
+<h2 id="新包在哪一步走偏">新包在哪一步走偏</h2>
+<p>B2 同题第 1 次。模型调用 T18 查询退款时效，解释银行卡和余额的到账时间，又请顾客提供单号。回复内容符合通用政策，仍缺少这笔订单的查询证据和退款去向。</p>
+<table>
+<thead>
+<tr>
+<th>固定用例</th>
+<th style="text-align: right;">A</th>
+<th style="text-align: right;">B</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>N05 无订单，问退款时效</td>
+<td style="text-align: right;">0/9</td>
+<td style="text-align: right;">9/9</td>
+</tr>
+<tr>
+<td>N04 有订单，问退款去向</td>
+<td style="text-align: right;">9/9</td>
+<td style="text-align: right;">1/9</td>
+</tr>
+</tbody>
+</table>
+<h2 id="下一步如何验收">下一步如何验收</h2>
+<p>把无上下文的政策咨询与有上下文的个人查单并排验收。工具选择和顾客得到的答案要分别满足断言。两题的反向变化提示值得调查的分流风险，不能单凭两条轨迹断言是哪句提示词导致。保留冻结判定，不在这批数据上调参。</p>
+<h2 id="下一迭代规划">下一迭代规划</h2>
+<p><strong>以下方案未在本轮实现或重跑。</strong></p>
+<p>从订单详情页进入时，在系统上下文显式标出当前绑定单号。顾客追问这笔退款的去向时，个人查单优先于通用政策，查不到再说明缺口。</p>
+<p>把有单的 N04 与裸问的 N05 设为成对回归门禁。分别核验工具选择和最终回答，任一条退步都要先查清再放行。</p>
+<p><a href="../cases/exp13.html">返回主对照</a></p>
+</article><footer><a href="../index.html">← 返回首页</a>
+<a href="../cases/economics.html">查看 SQL 漏斗 →</a></footer></main></body></html>

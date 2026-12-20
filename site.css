@@ -1,0 +1,74 @@
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#f1f5fa;--muted:#becbd9;--accent:#69ddc7;--line:#3b495b;--card:#252f3e}
+body{background:#19212c;color:var(--ink);margin:0;font:16px/1.75 "Segoe UI","Microsoft YaHei",sans-serif}
+a{color:var(--accent);text-underline-offset:4px;text-decoration:none}
+a:hover{text-decoration:underline}
+a:focus-visible{outline:3px solid #f6be72;outline-offset:4px}
+header,section{border-bottom:1px solid var(--line)}
+main,nav{width:min(1120px,90%);margin:auto}
+nav,footer,.actions,figcaption,.bars div,.list a,.flow{display:flex;align-items:center;justify-content:space-between;gap:18px}
+nav{height:72px;gap:30px;font-size:14px}
+nav a,.list a{color:var(--ink)}
+.wordmark{font-weight:750;letter-spacing:-.7px;font-size:24px;margin-right:auto}
+.wordmark:before{content:"";display:inline-block;width:.7em;height:.7em;border:3px solid var(--accent);border-radius:50% 50% 50% 0;margin-right:10px}
+section{padding:46px 0}
+.hero,.stories{display:grid;grid-template-columns:1.05fr 1fr;align-items:center;gap:6%}
+.hero{padding:65px 0}
+small{display:block;color:var(--accent);font-size:13px;font-weight:600;letter-spacing:1px}
+h1,h2,h3{line-height:1.32;letter-spacing:-.025em;margin:0 0 20px}
+h1{font-size:clamp(34px,4vw,56px);margin-top:16px}
+h2{font-size:clamp(24px,2.6vw,32px)}
+h3{font-size:21px;margin:12px 0}
+p,footer{color:var(--muted)}
+.actions{margin-top:30px;justify-content:start;flex-wrap:wrap}
+.primary{color:#102c2a;background:var(--accent);padding:11px 22px;border-radius:7px;font-weight:700}
+.primary:hover{background:#a2f2e3;text-decoration:none}
+figure,.stories a{margin:0;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:30px}
+figcaption{font-size:15px}
+figcaption strong{color:#ffcb85;white-space:nowrap}
+.bars{font:600 18px/1.5 Consolas,monospace;margin:24px 0}
+.bars b{font:15px "Microsoft YaHei",sans-serif;margin-right:auto}
+.bars span{color:var(--muted);font-size:14px;font-weight:400}
+.bars i{display:block;margin:9px 0 22px;height:11px;background:linear-gradient(to right,#96acc9 var(--rate),#141c27 var(--rate));border-radius:3px}
+.bars i:last-child{background:linear-gradient(to right,var(--accent) var(--rate),#141c27 var(--rate))}
+figure p,figure a,.stories b,footer{font-size:14px}
+.stories{align-items:stretch;gap:22px;grid-template-columns:1fr 1fr}
+.stories a:hover{border-color:var(--accent);text-decoration:none}
+.stories h3{color:var(--ink)}
+.flow{margin-top:28px;color:var(--accent)}
+.flow div,.planned{border:1px solid #688696;flex:1;text-align:center;border-radius:8px;padding:16px;color:var(--ink)}
+.planned{border-style:dashed;margin:14px 0;color:var(--muted)}
+.list a{border-top:1px solid var(--line);padding:16px 0}
+.list span{color:var(--accent);font-size:14px;white-space:nowrap}
+footer{padding:28px 0}
+.reader{max-width:840px;padding-top:48px;overflow-wrap:anywhere}
+.reader h1{font-size:clamp(27px,3vw,38px)}
+.reader h2,.reader h1:not(:first-child){margin-top:2em}
+.reader h3{margin-top:1.6em}
+.reader article{padding-bottom:32px;border-bottom:1px solid var(--line)}
+.reader p,.reader li{line-height:1.95;color:#d1dce8}
+.reader a{text-decoration:underline}
+.reader strong{color:var(--ink)}
+table,pre{overflow:auto;display:block;background:var(--card);border-radius:8px;margin:24px 0}
+table{border-collapse:collapse;font-size:14px}
+th,td{border:1px solid var(--line);padding:10px 14px;min-width:90px}
+th{color:var(--accent);white-space:nowrap}
+pre{padding:18px;font-size:14px}
+blockquote{margin:20px 0;padding-left:16px;border-left:3px solid var(--accent)}
+@media(max-width:850px){
+.hero,.stories{grid-template-columns:1fr;gap:24px}
+.hero,section{padding:32px 0}
+.flow{flex-direction:column;gap:6px}
+.flow span{transform:rotate(90deg)}
+.flow div{width:100%}
+}
+@media(max-width:540px){
+nav{gap:12px;font-size:13px;height:62px}
+.wordmark{font-size:18px}
+.wordmark:before{display:none}
+figure,.stories a{padding:18px}
+.actions,.list a,footer,figcaption{font-size:14px;gap:10px}
+.primary{padding:10px 14px}
+.bars div{gap:6px}
+.list span{font-size:12px}
+}
