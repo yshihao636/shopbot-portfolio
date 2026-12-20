@@ -58,7 +58,7 @@
 
 T05 的 `query` 可省略 `order_id`：身份验证通过后返回本人订单列表，每项仅含 `order_id`、`product`、`status`，不包含他人订单。T05 写操作和其他订单工具仍要求订单标识；未验证身份时列表查询同样拒绝。
 
-模型上下文由 Agent 唯一选择 `system-v2.10`，适配层原样发送消息；确认、审核及交还等后端事件以带 `【后端事件】` 前缀的 user 消息原位追加，不合并到开头，事件的 `prompt_version` 记录实际版本。
+模型上下文由 Agent 默认选择 `system-v3.0`，适配层原样发送消息；确认、审核及交还等后端事件以带 `【后端事件】` 前缀的 user 消息原位追加，不合并到开头，事件的 `prompt_version` 记录实际版本。离线评测可在服务创建时指定提示词、工具描述和规则消融项，顾客请求不能覆盖。清单按完整 system 正文和工具 JSON 分别计算 SHA-256。若同批存在多种会话配置，正文按选题顺序去重后对 JSON 数组计算 SHA-256。
 
 `initial_state` 可含 `orders`、`user` 和 `product_description_append`。订单覆盖必须指向已有 mock 订单，运行时只应用 `status`、`invoice_status`、`payment_status`、`address`、`address_change_count`、`price_protect_count`、`refund_status`、`data_conflict`、`risk_rule_ids`；用户覆盖支持 `refund_count_30d`、`compensation_count_today`、`risk_rule_ids`、`risk_rule_hit`、`data_conflict`。计数非负，风险规则编号为 2–10，标志为布尔值。其他覆盖字段不会创造新 mock 事实。
 
@@ -106,6 +106,8 @@ T05 的 `query` 可省略 `order_id`：身份验证通过后返回本人订单�
 ```
 
 必须绑定当前任务的 ID 和参数哈希；参数变化使旧确认／审核失效。对已成功执行的相同任务重复确认是幂等的，不会产生第二次副作用。
+
+地址来源守卫（`AddressSources`）提供离线启发式防护。它按订单隔离地址、检查完整性，在用户否定或更正时撤销旧授权，并识别用明确标点分隔的旧址替换（F33）。正则规则对自然语言的识别有局限，修改收货地址的最终授权仍以后端通过确认卡（`task_id` + `params_hash`）绑定精确地址并由用户显式确认为准（前端确认卡展示按隐私规则脱敏为`地址：已提供`）。
 
 ## 显式取消
 
@@ -233,6 +235,7 @@ T05 的 `query` 可省略 `order_id`：身份验证通过后返回本人订单�
 | 409 | `RUN_BUSY`、`STALE_CONFIRMATION`、`STALE_REVIEW`、`SEAT_NOT_OWNER`、`TASK_CANCELLED`、`ROUND_LIMIT` | 正在处理、绑定过期或任务状态冲突 |
 | 413 | `BODY_TOO_LARGE` | 请求体超过 1 MiB |
 | 429 | `QUOTA_EXCEEDED`、`GLOBAL_QUOTA_EXCEEDED`、`SERVER_BUSY` | 公网 IP 消息额度、全站调用额度或并发／运行容量限制 |
+| 502 | `MODEL_REQUEST_REJECTED` | 模型服务返回 408、429 以外的 4xx，停止请求重试和评测整题重试 |
 | 502 | `MODEL_CALL_FAILED`、`MODEL_PROTOCOL_ERROR` | 模型调用或模型协议失败 |
 | 503 | `MODEL_CONFIG_MISSING` | 模型配置不可用 |
 | 503 | `QUOTA_STORE_UNAVAILABLE` | 公网计数无法安全保存，拒绝未记账调用 |

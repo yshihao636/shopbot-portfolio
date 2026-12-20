@@ -73,7 +73,7 @@ async function replay(scenario: Scenario, directory: string) {
 type Trace = Awaited<ReturnType<typeof replay>>;
 type Fixture = { system: Message; traces: Record<string, Trace> };
 const fixtureUrl = new URL('./fixtures/pi-baseline.json', import.meta.url);
-// The fixture was recorded on 9b6acaba with system-v2.9. The S7 step-2 prompt file is the only
+// The fixture was recorded on 9b6acaba with system-v2.9. The current prompt file is the only
 // intended difference, so swap the prompt text and its version label and compare everything else.
 const LEGACY_VERSION = 'system-v2.9';
 const legacyPrompt = readFileSync(new URL(`../prompts/${LEGACY_VERSION}.md`, import.meta.url), 'utf8');

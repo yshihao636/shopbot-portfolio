@@ -3,10 +3,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 import type { Message, Model, ToolCall } from '../shared/contracts.ts';
 import { getRuntimeConfig, redactSecret } from './config.ts';
 import { getModelProfile, type ModelProfile } from './model-profiles.ts';
-import { TOOL_SCHEMAS } from './tool-schema.ts';
+import { TOOL_SCHEMAS, type NativeTool } from './tool-schema.ts';
 
 const RETRY_DELAYS_MS = [2000, 5000] as const;
-const TOOL_NAMES = new Set(TOOL_SCHEMAS.map(tool => tool.function.name));
+
 
 export type QwenModelConfig = {
   baseUrl: string;
@@ -16,6 +16,7 @@ export type QwenModelConfig = {
 };
 
 export type QwenModelOptions = {
+  tools?: NativeTool[];
   profile?: ModelProfile;
   config?: QwenModelConfig | (() => QwenModelConfig);
   fetch?: typeof globalThis.fetch;
@@ -24,7 +25,12 @@ export type QwenModelOptions = {
   onTelemetry?: (sample: ModelCallTelemetry) => void;
 };
 
-export type ModelCallTelemetry = {
+type StreamTiming = { ttft_ms: number | null; first_text_ms: number | null; first_tool_ms: number | null };
+const NO_TIMING: StreamTiming = { ttft_ms: null, first_text_ms: null, first_tool_ms: null };
+const elapsed = (start: number) => Math.max(0, Math.round(performance.now() - start));
+
+export type ModelCallTelemetry = StreamTiming & {
+  retry_seq: number; ok: boolean; error_class: string | null;
   failed_calls: number; calls_missing_usage: number;
   prompt_tokens: number | null; completion_tokens: number | null; reasoning_tokens: number | null;
   latency_ms: number; response_model: string | null;
@@ -38,15 +44,16 @@ function tokenCount(value: unknown): number | null {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
 }
 
-export function callTelemetry(validResponse: unknown, latencyMs: number): ModelCallTelemetry {
+export function callTelemetry(validResponse: unknown, latencyMs: number, retry_seq = 0,
+  error_class: string | null = null, timing: StreamTiming = NO_TIMING): ModelCallTelemetry {
   const response = object(validResponse);
   const usage = object(response.usage);
   const prompt = tokenCount(usage.prompt_tokens);
   const completion = tokenCount(usage.completion_tokens);
   const reasoning = tokenCount(object(usage.completion_tokens_details).reasoning_tokens ?? usage.reasoning_tokens);
   const success = validResponse !== undefined;
-  return { failed_calls: success ? 0 : 1, calls_missing_usage: Number(success && [prompt, completion, reasoning].includes(null)),
-    prompt_tokens: prompt ?? (success ? 0 : null), completion_tokens: completion ?? (success ? 0 : null), reasoning_tokens: reasoning,
+  return { ...(success ? timing : NO_TIMING), retry_seq, ok: success, error_class, failed_calls: success ? 0 : 1, calls_missing_usage: Number(success && [prompt, completion, reasoning].includes(null)),
+    prompt_tokens: prompt, completion_tokens: completion, reasoning_tokens: reasoning,
     latency_ms: latencyMs, response_model: typeof response.model === 'string' && response.model ? redactSecret(response.model) : null };
 }
 
@@ -77,7 +84,11 @@ class RequestTimeout extends Error {
 
 
 
-function decodeCompletion(value: unknown): Completion {
+function isRetryableError(code: ModelFailureClass): boolean {
+  return ['parse', 'invalid_response', 'network', 'timeout', 'http_408', 'http_429'].includes(code) || /^http_5\d\d$/.test(code);
+}
+
+function decodeCompletion(value: unknown, toolNames: Set<string>): Completion {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new ModelFailure('invalid_response');
   const completion = value as CompletionEnvelope;
   if (typeof completion.model !== 'string' || !completion.model.trim() || !Array.isArray(completion.choices) || completion.choices.length === 0) {
@@ -104,7 +115,7 @@ function decodeCompletion(value: unknown): Completion {
       }
       callIds.add(call.id);
       const fn = call.function as FunctionEnvelope;
-      if (typeof fn.name !== 'string' || !TOOL_NAMES.has(fn.name) || typeof fn.arguments !== 'string') throw new ModelFailure('invalid_response');
+      if (typeof fn.name !== 'string' || !toolNames.has(fn.name) || typeof fn.arguments !== 'string') throw new ModelFailure('invalid_response');
       let args: unknown;
       try {
         args = JSON.parse(fn.arguments);
@@ -122,7 +133,11 @@ function decodeCompletion(value: unknown): Completion {
   return { model: completion.model, message: { role: 'assistant', content, ...(toolCalls ? { tool_calls: toolCalls } : {}) } };
 }
 
-async function streamCompletion(config: QwenModelConfig, profile: ModelProfile, messages: Message[], requestFetch: typeof fetch, signal: AbortSignal) {
+async function streamCompletion(config: QwenModelConfig, profile: ModelProfile, messages: Message[], requestFetch: typeof fetch,
+  signal: AbortSignal, tools: NativeTool[], started: number, observed: { status?: number }) {
+  const toolNames = new Set(tools.map(t => t.function.name));
+  const timing = { ...NO_TIMING };
+  let streaming = false;
   const { normalizeContext } = await import('@earendil-works/pi-ai');
   const { stream } = await import('@earendil-works/pi-ai/api/openai-completions');
   const model: PiModel<'openai-completions'> = {
@@ -131,7 +146,6 @@ async function streamCompletion(config: QwenModelConfig, profile: ModelProfile, 
     input: ['text'], reasoning: false, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
     contextWindow: 0, maxTokens: profile.params.max_tokens, compat: { supportsUsageInStreaming: true },
   };
-  let status: number | undefined;
   let responseModel: unknown;
   let usage: unknown;
   let protocolFailure: ModelFailure | undefined;
@@ -140,12 +154,17 @@ async function streamCompletion(config: QwenModelConfig, profile: ModelProfile, 
     apiKey: config.apiKey, signal, maxRetries: 0,
     fetch: async (url, init) => {
       const response = await requestFetch(url, init);
-      status = response.status;
+      observed.status = response.status;
+      if (!response.ok) {
+        void response.body?.cancel().catch(() => {});
+        throw new ModelFailure(`http_${response.status}`);
+      }
+      streaming = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() === 'text/event-stream';
       // Some OpenAI-compatible endpoints return a complete JSON reply even to a stream request.
-      if (response.ok && response.headers.get('content-type')?.split(';')[0].trim() === 'application/json') {
+      if (response.headers.get('content-type')?.split(';')[0].trim() === 'application/json') {
         try {
           const body = await response.json();
-          const { model, message } = decodeCompletion(body);
+          const { model, message } = decodeCompletion(body, toolNames);
           const delta = { ...message, ...(message.tool_calls && {
             tool_calls: message.tool_calls.map((call, index) => ({ ...call, index })),
           }) };
@@ -161,7 +180,7 @@ async function streamCompletion(config: QwenModelConfig, profile: ModelProfile, 
     // The run owns an exact OpenAI transcript (including raw argument strings).
     // Pi's default conversion would reserialize those strings and rewrite tool schemas.
     onPayload: payload => ({
-      model: config.model, messages, tools: TOOL_SCHEMAS, tool_choice: 'auto',
+      model: config.model, messages, tools, tool_choice: 'auto',
       stream: object(payload).stream, stream_options: object(payload).stream_options, ...profile.params,
     }),
     onProviderStreamEvent: raw => {
@@ -171,6 +190,14 @@ async function streamCompletion(config: QwenModelConfig, profile: ModelProfile, 
       const choice = Array.isArray(chunk.choices) ? object(chunk.choices[0]) : {};
       const delta = object(choice.delta);
       if (typeof delta.content === 'string') hasText = true;
+      if (streaming) {
+        const ms = elapsed(started);
+        const text = typeof delta.content === 'string' && delta.content.length > 0;
+        const tool = Array.isArray(delta.tool_calls) && delta.tool_calls.length > 0;
+        if (text) timing.first_text_ms ??= ms;
+        if (tool) timing.first_tool_ms ??= ms;
+        if (text || tool || (typeof delta.reasoning_content === 'string' && delta.reasoning_content.length)) timing.ttft_ms ??= ms;
+      }
       // Some servers (e.g. SGLang) write every delta field and use null for absent ones.
       if ((delta.role != null && delta.role !== 'assistant') ||
           (delta.content != null && typeof delta.content !== 'string') ||
@@ -188,19 +215,18 @@ async function streamCompletion(config: QwenModelConfig, profile: ModelProfile, 
   }
   const reply = await events.result();
   if (signal.aborted) throw new RequestTimeout();
-  if (status !== undefined && (status < 200 || status >= 300)) throw new ModelFailure(`http_${status}`);
   if (protocolFailure) throw protocolFailure;
   if (reply.stopReason === 'error' || reply.stopReason === 'aborted') {
     if (reply.errorMessage?.includes('malformed server-sent event JSON')) throw new ModelFailure('parse');
-    throw new ModelFailure(status === undefined ? 'network' : 'invalid_response');
+    throw new ModelFailure(observed.status === undefined ? 'network' : 'invalid_response');
   }
   const tool_calls = reply.content.flatMap((block, index) => block.type === 'toolCall' ? [{
     id: block.id, type: 'function', function: { name: block.name, arguments: argumentsByBlock.get(index) ?? '' },
   }] : []);
   const content = hasText ? reply.content.filter(block => block.type === 'text').map(block => block.text).join('') : null;
   const completion = decodeCompletion({ model: responseModel, choices: [{ finish_reason: reply.rawStopReason,
-    message: { role: 'assistant', content, ...(tool_calls.length ? { tool_calls } : {}) } }] });
-  return { completion, telemetry: { model: responseModel, usage } };
+    message: { role: 'assistant', content, ...(tool_calls.length ? { tool_calls } : {}) } }] }, toolNames);
+  return { completion, timing, telemetry: { model: responseModel, usage } };
 }
 
 function failureClass(error: unknown): ModelFailureClass {
@@ -253,22 +279,31 @@ export function createQwenModel(options: QwenModelOptions = {}): Model {
       stepSignal?.throwIfAborted();
       if (retry_seq > 0) await sleep(RETRY_DELAYS_MS[retry_seq - 1]);
       stepSignal?.throwIfAborted();
-      const startedAt = Date.now();
+      const startedAt = performance.now();
+      let timing = NO_TIMING;
+      let failure: ModelFailureClass | null = null;
       const controller = new AbortController();
+      const observed: { status?: number } = {};
       let validResponse: unknown;
       try {
         const signal = stepSignal ? AbortSignal.any([stepSignal, controller.signal]) : controller.signal;
-        const request = streamCompletion(config, profile, messages, requestFetch, signal);
-        const { completion, telemetry } = await withTimeout(request, controller, timeoutMs);
+        const request = streamCompletion(config, profile, messages, requestFetch, signal, options.tools ?? TOOL_SCHEMAS, startedAt, observed);
+        const { completion, telemetry, timing: measured } = await withTimeout(request, controller, timeoutMs);
         validResponse = telemetry;
+        timing = measured;
         return completion;
       } catch (error) {
-        const error_class = failureClass(error);
-        const elapsed_ms = Math.max(0, Date.now() - startedAt);
+        // The SDK may wrap fetch failures, or the timeout may win after headers arrived.
+        const { status } = observed;
+        const error_class: ModelFailureClass = status !== undefined && (status < 200 || status >= 300)
+          ? `http_${status}` : failureClass(error);
+        failure = error_class;
+        const elapsed_ms = elapsed(startedAt);
         emit({ error_class, elapsed_ms, retry_seq });
-        if (retry_seq === RETRY_DELAYS_MS.length || !(error_class === 'parse' || error_class === 'invalid_response' || error_class === 'network' || error_class === 'timeout' || error_class.startsWith('http_'))) throw new Error('MODEL_CALL_FAILED');
+        if (!isRetryableError(error_class) && /^http_4\d\d$/.test(error_class)) throw new Error('MODEL_REQUEST_REJECTED');
+        if (retry_seq === RETRY_DELAYS_MS.length || !isRetryableError(error_class)) throw new Error('MODEL_CALL_FAILED');
       } finally {
-        options.onTelemetry?.(callTelemetry(validResponse, Math.max(0, Date.now() - startedAt)));
+        options.onTelemetry?.(callTelemetry(validResponse, elapsed(startedAt), retry_seq, failure, timing));
       }
     }
     throw new Error('MODEL_CALL_FAILED');

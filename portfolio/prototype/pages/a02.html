@@ -9,15 +9,16 @@
 window.PAGE = { id: "A02", title: "意图分析", crumb: "意图分析",
   notes: {
     basis: [
+      "架构收敛（D2=A）后，40 个 L3 用于离线分析与运营监控。在线路由由 Tool Calling 和动作矩阵承接。",
       "指标卡为 L3 准确率、L2 准确率、macro-F1；不写死“目标 ≥90%”（annotations A02-1）",
-      "只有样本量够的 15 个类别显示召回率，其余标“样本不足”（A02-2）",
+      "15 个类别样本量足够，但未重测召回率，其余标“样本不足”（A02-2）",
       "标签体系 40 个 L3，名称与 PRD 2.3 一致（A02-3）"
     ],
     diffs: [
       "Figma 的 87.3% / 96.1% / 0.84 为示例值，未采用；S7 未重测意图识别，本页不显示数值（2026-11-29 决定）",
       "Figma 的“L2 准确率”改为“仅 L2 样本准确率”（112 条只有 L2 标签的样本），与评测口径一致",
       "“日触发量”“趋势”列无线上数据，改为“支持数（test）”，并在表头说明不是线上流量",
-      "混淆矩阵 TOP5 只显示计数，不显示 CSDS 原话与百分比；“合并建议 / 增加训练”按钮未实现",
+      "早期 CSDS 结果未达旧门槛，原始记录保留在只读档案。混淆区只说明抽检方法，不展示原话或历史数值。",
       "“标签管理”待审核数量无数据，显示“未接入”"
     ]
   } };
@@ -26,13 +27,13 @@ window.PAGE = { id: "A02", title: "意图分析", crumb: "意图分析",
 </head>
 <body class="admin">
 <main class="a-body">
-  <div><h1 class="a-title">意图分析</h1><p class="muted" style="margin:4px 0 0">离线评测（公开客服数据集 test，40 个 L3）、混淆对分析与标签生命周期管理 <span class="idn pending">未重测意图识别 · 不显示数值</span></p></div>
+  <div><h1 class="a-title">意图分析</h1><p class="muted" style="margin:4px 0 0">40 个 L3 的混淆分析与标签管理 <span class="idn pending">离线分析与运营监控辅线 · 未重测</span></p></div>
   <div class="grid g3">
     <div class="panel"><div class="row between"><span>L3 准确率（40 类）</span><span class="tag green">离线 test</span></div><div class="val mt8" style="font-size:30px;font-weight:700"><span data-ev="INTENT.L3_ACC"></span></div><div class="note">可评分样本中预测正确的比例 · 与冻结基线对比</div></div>
     <div class="panel"><div class="row between"><span>仅 L2 样本准确率</span><span class="tag green">离线 test</span></div><div class="val mt8" style="font-size:30px;font-weight:700"><span data-ev="INTENT.L2_ACC"></span></div><div class="note">只有 L2 标签的样本中预测正确的比例</div></div>
     <div class="panel"><div class="row between"><span>macro-F1（15 个可下结论类别）</span><span class="tag orange">离线 test</span></div><div class="val mt8" style="font-size:30px;font-weight:700"><span data-ev="INTENT.MACRO_F1"></span></div><div class="note">只在样本足够的类别上计算，其余类别标「样本不足」</div></div>
   </div>
-  <div class="callout warn">最新一轮评测（实验 10–12）没有单独评测意图识别，本页只保留指标口径和页面设计，不显示数值。早期的离线意图评测用的是 公开客服数据集 公开数据集映射的标签，含已知标签噪声，且数据不随仓库分发。</div>
+  <div class="callout warn">早期 CSDS 离线评测未达旧门槛，原始记录保留在只读档案。本页仅展示指标口径与运营监控设计。端到端上线验收要求 Tool Calling 完成任务，并通过确定性安全检查与协议门禁。</div>
   <div class="grid" style="grid-template-columns:1fr 380px;align-items:start">
     <section class="panel" style="padding:0">
       <div class="row between" style="padding:16px 20px"><h3 style="margin:0">意图列表（40 个 L3）</h3><div class="row"><div class="pills" data-tabs="f"><button data-tab="all" class="on">全部</button><button data-tab="rel">样本足够 15</button></div><input id="q" placeholder="搜索意图…" style="border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:inherit;font-size:13px;width:160px"></div></div>
@@ -62,7 +63,7 @@ window.PAGE_INIT = function () {
   document.querySelector("[data-tabs=f]").addEventListener("tabchange", function (e) { filt = e.detail; draw(); });
   $("#q").addEventListener("input", draw);
   draw();
-  $("#conf").innerHTML = '<p class="note">未重测意图识别，不显示混淆对。上线后按“真实意图 → 预测意图”统计前 5 位，用于决定先补哪些标签。</p>';
+  $("#conf").innerHTML = '<p class="note">未重测，暂不展示混淆对。运营人员可按“真实意图 → 预测意图”抽检最常见的 5 组混淆，核对跨动作标签和多意图问答。</p>';
   SB.bindEvidence($("#conf"));
 };
 </script>

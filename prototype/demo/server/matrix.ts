@@ -144,7 +144,7 @@ export function reviewReasons(action: ActionRow, params: Params, context: Review
     if (predicate === 'refund_amount_gt_threshold' && Number(order?.refundable_amount ?? params.amount) > context.threshold) reasons.push(predicate);
     if (predicate === 'order_amount_gt_threshold' && Number(order?.paid_amount) > context.threshold) reasons.push(predicate);
     if (predicate === 'address_already_changed' && Number(order?.address_change_count ?? 0) >= 1) reasons.push(predicate);
-    if (predicate === 'price_protect_already_used' && Number(order?.price_protect_count ?? 0) >= 1) reasons.push(predicate);
+    // Defensive check for abnormal T08 differences. runtime.ts replaces user amounts before review.
     if (predicate === 'price_protect_amount_abnormal' && order?.price_protect_amount !== undefined && params.amount !== undefined && Number(params.amount) !== order.price_protect_amount) reasons.push(predicate);
     if (predicate === 'compensation_amount_gt_10pct' && order && Number(params.amount) > order.paid_amount * 0.1) reasons.push(predicate);
     if (predicate === 'daily_compensation_already_used' && Number(user?.compensation_count_today ?? 0) >= 1) reasons.push(predicate);

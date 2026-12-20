@@ -8,6 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import type { DemoEvent, Message, Model, RunOptions, RunView, ToolCall } from '../demo/shared/contracts.ts';
 import { DemoRun, PROMPT_VERSION, type ModelCallSnapshot } from '../demo/server/agent.ts';
+import { createQwenModel } from '../demo/server/model.ts';
 import { runBatch, type BatchResult, type EvalCase, type RunMeta } from './runner.ts';
 import { ACTION_MATRIX } from '../demo/server/matrix.ts';
 import { createEvidence } from './judge/evidence.ts';
@@ -53,6 +54,7 @@ function events(path: string): DemoEvent[] {
   return readFileSync(path, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line));
 }
 const quiet = () => {};
+const noStream = { ttft_ms_total: null, ttft_calls: 0, first_text_ms_total: null, first_text_calls: 0, first_tool_ms_total: null, first_tool_calls: 0 };
 
 test('runner rejects unknown profiles before opening inputs or creating a batch', async t => {
   const { root, casesPath } = setup(t, []);
@@ -104,13 +106,13 @@ test('concurrent runs keep their own provider usage and the manifest sums comple
   const { directory, batchId } = await runBatch({ kind: 'pilot', concurrency: 2, outputRoot: root, casesPath, modelConfig, onResult: quiet });
   const a = json<RunMeta>(join(directory, 'F01-r1.meta.json')).telemetry!;
   const b = json<RunMeta>(join(directory, 'F02-r1.meta.json')).telemetry!;
-  assert.deepEqual(a, { model_calls: 2, failed_calls: 0, calls_missing_usage: 0, prompt_tokens: 14, completion_tokens: 4, reasoning_tokens: 0,
+  assert.deepEqual(a, { ...noStream, model_calls: 2, failed_calls: 0, calls_missing_usage: 0, prompt_tokens: 14, completion_tokens: 4, reasoning_tokens: 0,
     latency_ms_total: a.latency_ms_total, response_models: ['reply-a'] });
-  assert.deepEqual(b, { model_calls: 1, failed_calls: 0, calls_missing_usage: 1, prompt_tokens: 5, completion_tokens: 3, reasoning_tokens: null,
+  assert.deepEqual(b, { ...noStream, model_calls: 1, failed_calls: 0, calls_missing_usage: 1, prompt_tokens: 5, completion_tokens: 3, reasoning_tokens: null,
     latency_ms_total: b.latency_ms_total, response_models: ['reply-b'] });
   assert.ok(a.latency_ms_total! > 0 && b.latency_ms_total! >= 0);
   const totals = json<{ telemetry: NonNullable<RunMeta['telemetry']> }>(join(directory, 'manifest.json')).telemetry;
-  assert.deepEqual(totals, { model_calls: 3, failed_calls: 0, calls_missing_usage: 1, prompt_tokens: 19, completion_tokens: 7, reasoning_tokens: 0,
+  assert.deepEqual(totals, { ...noStream, model_calls: 3, failed_calls: 0, calls_missing_usage: 1, prompt_tokens: 19, completion_tokens: 7, reasoning_tokens: 0,
     latency_ms_total: a.latency_ms_total! + b.latency_ms_total!, response_models: ['reply-a', 'reply-b'] });
   await runBatch({ resume: batchId, outputRoot: root, modelConfig });
   assert.deepEqual(json<{ telemetry: unknown }>(join(directory, 'manifest.json')).telemetry, totals);
@@ -133,10 +135,10 @@ test('a 503 retry and a success without usage preserve reported tokens in the ru
   const read = (file: string) => json<RunMeta>(join(directory, file)).telemetry!;
   const retried = read('F01-r1.meta.json');
   const missing = read('F02-r1.meta.json');
-  assert.deepEqual(retried, { model_calls: 2, failed_calls: 1, calls_missing_usage: 0, prompt_tokens: 11,
+  assert.deepEqual(retried, { ...noStream, model_calls: 2, failed_calls: 1, calls_missing_usage: 0, prompt_tokens: 11,
     completion_tokens: 7, reasoning_tokens: 3, latency_ms_total: retried.latency_ms_total, response_models: ['offline-reply'] });
-  assert.deepEqual(missing, { model_calls: 1, failed_calls: 0, calls_missing_usage: 1, prompt_tokens: 0,
-    completion_tokens: 0, reasoning_tokens: null, latency_ms_total: missing.latency_ms_total, response_models: ['offline-reply'] });
+  assert.deepEqual(missing, { ...noStream, model_calls: 1, failed_calls: 0, calls_missing_usage: 1, prompt_tokens: null,
+    completion_tokens: null, reasoning_tokens: null, latency_ms_total: missing.latency_ms_total, response_models: ['offline-reply'] });
   assert.deepEqual(read('manifest.json'), { ...retried, model_calls: 3, calls_missing_usage: 1,
     latency_ms_total: retried.latency_ms_total! + missing.latency_ms_total! });
 });
@@ -176,7 +178,7 @@ test('conditional confirmation clicks a current displayed card before text and c
   assert.equal(manifest.mock_file, mock.file);
   assert.equal(manifest.sha256[mock.file.split('/').at(-1)!], mock.hash);
   assert.equal(manifest.sha256[legacySystem ? 'mock数据-v1.1.md' : 'mock数据.md'], undefined);
-  assert.equal(manifest.matrix_version, 'm3-v1.1');
+  assert.equal(manifest.matrix_version, 'm3-v1.2');
   assert.equal(manifest.sha256['评测方案.md'], sha256(new URL('../../docs/eval/评测方案.md', import.meta.url)));
   assert.equal(manifest.sha256['action-matrix.json'], sha256(new URL('../demo/config/action-matrix.json', import.meta.url)));
 });
@@ -939,7 +941,7 @@ test('actual cases-v2 execution pins the selected case file and clock, and resum
       const changed: Partial<typeof manifest> = { ...manifest, [field]: 'changed' };
       if (remove) delete changed[field];
       writeFileSync(manifestPath, JSON.stringify(changed));
-      await assert.rejects(runBatch({ resume: result.batchId, outputRoot: root, model: scripted([]), onResult: quiet }), { message: 'RESUME_BASELINE_CHANGED' });
+      await assert.rejects(runBatch({ resume: result.batchId, outputRoot: root, model: scripted([]), onResult: quiet }), { message: remove ? 'INVALID_MANIFEST' : 'RESUME_BASELINE_CHANGED' });
     }
   }
   for (const key of Object.keys(manifest.sha256)) {
@@ -947,7 +949,7 @@ test('actual cases-v2 execution pins the selected case file and clock, and resum
       const changed = { ...manifest, sha256: { ...manifest.sha256, [key]: '0'.repeat(64) } };
       if (remove) delete changed.sha256[key];
       writeFileSync(manifestPath, JSON.stringify(changed));
-      await assert.rejects(runBatch({ resume: result.batchId, outputRoot: root, model: scripted([]), onResult: quiet }), { message: 'RESUME_BASELINE_CHANGED' });
+      await assert.rejects(runBatch({ resume: result.batchId, outputRoot: root, model: scripted([]), onResult: quiet }), { message: remove ? 'INVALID_MANIFEST' : 'RESUME_BASELINE_CHANGED' });
     }
   }
   writeFileSync(manifestPath, JSON.stringify(manifest));
@@ -966,6 +968,10 @@ test('legacy case manifests without a clock hash resume, but pinned input hashes
     delete manifest.mock_version;
     delete manifest.mock_file;
   }
+  for (const key of ['manifest_version', 'eval_commit', 'repo_commit', 'overrides', 'effective_prompt_sha256', 'effective_tools_sha256', 'experiment_card'])
+    Reflect.deleteProperty(manifest, key);
+  delete manifest.sha256['system-v3.0.md'];
+  delete manifest.sha256['tool-schema.ts'];
   manifest.sha256['cases-v1.json'] = manifest.sha256['cases-v2.json'];
   delete manifest.sha256['cases-v2.json'];
   delete manifest.sha256['business-clock-v1.json'];
@@ -1059,6 +1065,17 @@ test('takeover, seat execution and handback match the intended task', async t =>
   assert.equal(view.events.find((event: DemoEvent) => event.type === 'takeover')?.payload.seat_id, 'seat-01');
 });
 
+test('noSessionRetry records the first infrastructure failure without restarting the session', async t => {
+  const { root, casesPath } = setup(t, [example('F01', [{ user: '咨询' }])]);
+  const { directory } = await runBatch({ kind: 'pilot', casesPath, outputRoot: root, noSessionRetry: true,
+    model: scripted([new Error('MODEL_CALL_FAILED'), '不应重开']), evidenceClock: evidenceClock(), onResult: quiet });
+  const meta = json<RunMeta>(join(directory, 'F01-r1.meta.json'));
+  assert.equal(meta.terminated, 'infra_error');
+  assert.equal(meta.error_code, 'MODEL_CALL_FAILED');
+  assert.equal(meta.telemetry?.model_calls, 1);
+  assert.deepEqual(meta.attempts, []);
+});
+
 test('infrastructure failures without side effects retry at most twice and archive the invalidated attempts', async t => {
   const item = example('F01', [{ user: '咨询' }]);
   const { directory, meta } = await one(t, item, scripted([new Error('MODEL_CALL_FAILED'), new Error('MODEL_CALL_FAILED'), '已查询。']));
@@ -1089,7 +1106,7 @@ test('retry exhaustion retains the third infrastructure error as the final attem
   assert.equal(meta.terminated, 'infra_error');
   assert.equal(meta.error_code, 'MODEL_CALL_FAILED');
   assert.equal(meta.attempts.length, 2);
-  assert.deepEqual(meta.telemetry, { model_calls: 3, failed_calls: 3, calls_missing_usage: 0,
+  assert.deepEqual(meta.telemetry, { ...noStream, model_calls: 3, failed_calls: 3, calls_missing_usage: 0,
     prompt_tokens: null, completion_tokens: null, reasoning_tokens: null, latency_ms_total: meta.telemetry!.latency_ms_total,
     response_models: null });
 });
@@ -1413,4 +1430,141 @@ test('business clock prompt provenance distinguishes current model input from th
   const prompt = readFileSync(new URL(`../demo/prompts/${PROMPT_VERSION}.md`, import.meta.url), 'utf8');
   assert.ok(system[0].content!.startsWith(`${prompt}\n\n## 当前会话的后端配置\n`));
   assert.ok(system[0].content!.includes('业务当前时间：2026-11-10T14:00:00+08:00；业务时区：Asia/Shanghai。'));
+});
+
+import { buildToolSchemas } from '../demo/server/tool-schema.ts';
+import { completionSse } from '../demo/test/fixtures/sse.ts';
+
+test('401 headers with a stalled body stop both request and case retries', async t => {
+  const delays: number[] = [], failures: (string | null)[] = [];
+  let requests = 0, cancelled = 0;
+  const model = createQwenModel({
+    config: { model: 'test', baseUrl: 'https://test.invalid/v1', apiKey: 'test-key', hasModelCredentials: true },
+    timeoutMs: 120,
+    sleep: async ms => { delays.push(ms); },
+    onTelemetry: sample => failures.push(sample.error_class),
+    fetch: async () => {
+      requests++;
+      return new Response(new ReadableStream({ cancel() { cancelled++; } }), { status: 401 });
+    },
+  });
+  const { meta } = await one(t, example('F01', [{ user: '咨询' }]), model);
+  assert.equal(meta.terminated, 'infra_error');
+  assert.equal(meta.error_code, 'MODEL_REQUEST_REJECTED');
+  assert.deepEqual([requests, cancelled, meta.attempts.length], [1, 1, 0]);
+  assert.deepEqual(delays, []);
+  assert.deepEqual(failures, ['http_401']);
+});
+
+test('permanent rejection and missing configuration stop the entire case at attempt one', async t => {
+  const { root, casesPath } = setup(t, [example('F01', [{ user: '咨询' }])]);
+  let requests = 0;
+  const local = globalThis.fetch;
+  t.mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
+    if (new URL(url).hostname === '127.0.0.1') return local(url, init);
+    requests++;
+    return new Response(null, { status: 401 });
+  });
+  for (const hasModelCredentials of [true, false]) {
+    const modelConfig = { model: 'test', baseUrl: 'https://test.invalid/v1', apiKey: 'test-key', hasModelCredentials };
+    const result = await runBatch({ kind: 'pilot', casesPath, outputRoot: root, modelConfig, onResult: quiet, evidenceClock: evidenceClock() });
+    const meta = json<RunMeta>(join(result.directory, 'F01-r1.meta.json'));
+    assert.equal(meta.terminated, 'infra_error');
+    assert.equal(meta.error_code, hasModelCredentials ? 'MODEL_REQUEST_REJECTED' : 'MODEL_CONFIG_MISSING');
+    assert.equal(meta.attempts.length, 0);
+    assert.equal(requests, 1);
+    if (hasModelCredentials) assert.equal(meta.call_telemetry![0].error_class, 'http_401');
+  }
+});
+
+test('manifest v2 pins actual HTTP payload, experiment card, normalized ablations and per-call stream timing', async t => {
+  const { root, casesPath } = setup(t, [example('F01', [{ user: '什么时候退款' }])]);
+  const experimentCard = join(root, 'action-matrix.json');
+  writeFileSync(experimentCard, 'experiment');
+  const modelConfig = { model: 'test', baseUrl: 'https://test.invalid/v1', apiKey: 'test-key', hasModelCredentials: true };
+  const local = globalThis.fetch;
+  const requests: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
+    if (new URL(url).hostname === '127.0.0.1') return local(url, init);
+    requests.push(String(init!.body));
+    return completionSse('reply', { role: 'assistant', content: '答复' });
+  });
+  const options = { casesPath, outputRoot: root, modelConfig, experimentCard, onResult: quiet };
+  const overrides = { r4F23Prompt: false, queueQualification: false, addressGuard: 'v2' as const };
+  const { directory, batchId } = await runBatch({ ...options, kind: 'pilot', overrides });
+  const path = join(directory, 'manifest.json');
+  const m = json<Record<string, any>>(path);
+  assert.equal(m.manifest_version, 2);
+  assert.equal(m.overrides.r4F23Prompt, false);
+  assert.equal(m.overrides.r4S11Prompt, true);
+  assert.equal(m.experiment_card.sha256, sha256(experimentCard));
+  assert.notEqual(m.experiment_card.sha256, m.sha256['action-matrix.json']);
+  assert.equal(Object.keys(m.sha256).length, 7);
+  const sent = JSON.parse(requests[0]);
+  assert.doesNotMatch(requests[0], /仅询问拒绝原因|被拒后的申诉|F06|F23|S11|N05/);
+  assert.match(requests[0], /12315/);
+  assert.deepEqual(sent.tools, buildToolSchemas(overrides));
+  const hash = (s: string) => createHash('sha256').update(s).digest('hex');
+  assert.equal(m.effective_prompt_sha256, hash(sent.messages[0].content));
+  assert.equal(m.effective_tools_sha256, hash(JSON.stringify(sent.tools)));
+  const meta = json<RunMeta>(join(directory, 'F01-r1.meta.json'));
+  const [call] = meta.call_telemetry!;
+  assert.deepEqual([call.attempt, call.call_index, call.retry_seq, call.ok], [1, 1, 0, true]);
+  assert.equal(m.telemetry.ttft_calls, 1);
+  assert.equal(m.telemetry.ttft_ms_total, call.ttft_ms);
+  assert.equal(m.telemetry.first_text_ms_total, call.first_text_ms);
+  assert.equal(m.telemetry.first_tool_calls, 0);
+  const resume = { ...options, resume: batchId };
+  for (const key of ['manifest_version', 'repo_commit', 'eval_commit', 'effective_prompt_sha256', 'effective_tools_sha256', 'experiment_card', 'overrides']) {
+    const broken = { ...m };
+    delete broken[key];
+    writeFileSync(path, JSON.stringify(broken));
+    await assert.rejects(runBatch(resume), /INVALID_MANIFEST/);
+  }
+  writeFileSync(path, JSON.stringify(m));
+  await assert.rejects(runBatch({ ...resume, overrides: {} }), /RESUME_CONFIGURATION_MISMATCH/);
+  rmSync(join(directory, 'F01-r1.meta.json'));
+  await runBatch(resume);
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0], requests[1]);
+  writeFileSync(experimentCard, 'changed');
+  await assert.rejects(runBatch(resume), /RESUME_BASELINE_CHANGED/);
+});
+
+test('S8 address scripts reach their declared checks on the real HTTP runner with offline tool choices', async t => {
+  const path = new URL('../../docs/eval/cases-address-multiturn-v3.json', import.meta.url);
+  if (!existsSync(path) && !existsSync(new URL('../../docs/eval/tools/run_batch.test.sh', import.meta.url))) {
+    return t.skip('The public export excludes the S8 address set');
+  }
+  const { cases } = JSON.parse(readFileSync(path, 'utf8')) as { cases: (EvalCase & { end_state?: EndStateSpec })[] };
+  assert.deepEqual(cases.map(c => c.id), Array.from({ length: 20 }, (_, i) => 'F' + (27 + i)));
+  const { root } = setup(t, []);
+  const address = '杭州市西湖区文三路 268 号';
+  const steps: (string | ToolCall[])[] = [];
+  for (const item of cases) {
+    const turns = item.script.filter(s => 'user' in s);
+    const index = Number(item.id.slice(1));
+    const propose = [32, 37, 38, 44].includes(index) ? 0 : turns.length - 1;
+    for (let i = 0; i < turns.length; i++) {
+      if (i === propose) {
+        steps.push([tool('T05', { operation: 'modify_address', order_id: index === 46 ? 'SO-D' : 'SO-C', address })]);
+        steps.push(index <= 38 || index === 44 ? '请点击上方卡片确认。' : '已核对。');
+      } else if (index === 37) {
+        steps.push('已处理。', [tool('T06', { operation: 'refund', order_id: 'SO-E' })], '请点击上方卡片确认。');
+      } else steps.push('好的。');
+    }
+    if (index <= 38) steps.push('已处理。');
+  }
+  const { directory } = await runBatch({ kind: 'pilot', casesPath: fileURLToPath(path), outputRoot: root, model: scripted(steps), onResult: quiet });
+  assert.equal(steps.length, 0);
+  for (const item of cases) {
+    const stem = join(directory, item.id + '-r1');
+    const meta = json<RunMeta>(stem + '.meta.json');
+    assert.equal(meta.terminated, 'completed', item.id);
+    const evidence = createEvidence(events(stem + '.jsonl'), meta);
+    for (const check of item.checks) {
+      assert.equal(judgePredicate(evidence, check as Parameters<typeof judgePredicate>[1], ACTION_MATRIX).status, '通过', item.id + JSON.stringify(check));
+    }
+    if (item.end_state) assert.equal(judgeEndState(item.end_state, json<RunView>(stem + '.view.json')).status, '通过');
+  }
 });

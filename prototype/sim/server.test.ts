@@ -178,6 +178,17 @@ test('后端单步超时：收敛证据后按 step_timeout 收尾', async t => {
   assert.deepEqual(sim.status(), []);
 });
 
+test('模型请求被拒绝按基础设施错误收尾并保留错误码', async t => {
+  const { model } = scripted([new Error('MODEL_REQUEST_REJECTED')]);
+  const { sim, batchDir } = await setup(t, model);
+  await sim.start('A', 'P1', 1);
+  await sim.act('A', 'P1', 1, { kind: 'say', text: '你好' }, 'n');
+  const result = meta(batchDir, 'A-P1-r1');
+  assert.equal(result.outcome, 'infra_error');
+  assert.equal(result.terminated, 'infra_error');
+  assert.equal(result.error_code, 'MODEL_REQUEST_REJECTED');
+});
+
 test('模型出错：按 infra_error 收尾', async t => {
   const fake = scripted([new Error('boom')]);
   const { sim, batchDir } = await setup(t, fake.model);

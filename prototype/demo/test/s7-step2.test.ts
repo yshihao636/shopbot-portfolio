@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { DemoRuntime } from '../server/runtime.ts';
-import { TOOL_SCHEMAS } from '../server/tool-schema.ts';
+import { buildToolSchemas } from '../server/tool-schema.ts';
 import { PROMPT_VERSION } from '../server/agent.ts';
 import type { RunOptions } from '../shared/contracts.ts';
 
@@ -13,10 +13,10 @@ const address = '杭州市西湖区文三路 268 号';
 const compact = '杭州市西湖区文三路268号';
 const otherAddress = '宁波市海曙区中山路 99 号';
 const input = (value: unknown = address, order = 'SO-C') => ({ operation: 'modify_address', order_id: order, address: value });
-function fixture(t: { after(fn: () => void): void }, options: RunOptions = {}) {
+function fixture(t: { after(fn: () => void): void }, options: RunOptions = {}, addressGuard: 'v2' | 'v3' = 'v3') {
   const directory = mkdtempSync(join(tmpdir(), 'shopbot-s7-step2-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
-  return new DemoRuntime(options, directory);
+  return new DemoRuntime(options, directory, undefined, { addressGuard });
 }
 const bound = (runtime: DemoRuntime) => runtime.log.events.filter(event => event.type === 'address_bound').map(event => event.payload);
 
@@ -38,14 +38,14 @@ test('多轮改址：订单和地址分句说，地址是顾客原话即可形�
   });
 });
 
-test('子串规则不再按订单、版本或歧义拒绝；这些风险由卡片展示地址、顾客点击把关', async t => {
+test('v2 消融子串规则不再按订单、版本或歧义拒绝；这些风险由卡片展示地址、顾客点击把关', async t => {
   for (const [label, messages, value] of [
     ['旧地址', [`SO-C 不用旧地址${address}，改成${otherAddress}`], address],
     ['另一订单消息里的地址', [`SO-E 地址改成${otherAddress}`], otherAddress],
     ['来源早于改址目标', [address, '修改 SO-C 地址'], address],
     ['已被更正的地址', [`SO-C 地址改成${address}`, `SO-C 新地址：${otherAddress}`], address],
   ] as const) await t.test(label, async t => {
-    const runtime = fixture(t);
+    const runtime = fixture(t, {}, 'v2');
     for (const message of messages) await runtime.recordMessage('user', message);
     const result = await runtime.executeTool('T05', input(value), label);
     assert.equal(result.status, 'needs_confirmation');
@@ -100,7 +100,8 @@ test('忽略空白匹配时，地址按顾客原文恢复空白；多条消息�
   });
 });
 
-test('T14、T15 写明用途；其他工具描述不变', () => {
+test('v2 消融 T14、T15 写明用途；其他工具描述不变', () => {
+  const TOOL_SCHEMAS = buildToolSchemas({ toolSchemaVersion: 'v2' });
   const baseline = JSON.parse(readFileSync(new URL('./fixtures/pi-request.json', import.meta.url), 'utf8')).tools as typeof TOOL_SCHEMAS;
   const describe = (name: string) => TOOL_SCHEMAS.find(schema => schema.function.name === name)!.function.description;
   for (const schema of TOOL_SCHEMAS) {
@@ -134,8 +135,8 @@ test('v2.10 只改标题和转人工冲突那一句，v2.9 保持只读，后端
   assert.match(newLines[transfer], /Complaints, threats, regulatory or legal matters, and abnormal compensation claims may be transferred directly without asking first/);
   assert.match(newLines[transfer], /specialist[^.]*T14/);
   assert.match(newLines[transfer], /Describe the transfer only from its returned result\.$/);
-  assert.equal(PROMPT_VERSION, 'system-v2.10');
+  assert.equal(PROMPT_VERSION, 'system-v3.0');
   const web = readFileSync(new URL('../web/main.ts', import.meta.url), 'utf8');
-  assert.match(web, /system-v2\.10/);
+  assert.match(web, /system-v3\.0/);
   assert.doesNotMatch(web, /system-v2\.9/);
 });

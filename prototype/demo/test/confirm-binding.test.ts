@@ -32,12 +32,16 @@ function result(view: RunView, call: ToolCall): ExecutionResult {
 /** Check every transition, including tool calls hidden between two model replies. */
 function queueInvariant(events: DemoEvent[]): void {
   const states = new Map<string, string>();
+  const qualified = new Set<string>();
   for (const event of events) {
-    if (event.type !== 'task_state') continue;
-    states.set(event.task_id!, String(event.payload.state));
+    const id = event.task_id;
+    if (id && event.type === 'task_state') states.set(id, String(event.payload.state));
+    if (id && (event.type === 'confirm_request' || event.type === 'review_request'
+      || (event.type === 'task_state' && ['待确认', '待审核', '已提交', '已完成'].includes(String(event.payload.state)))
+      || (event.type === 'tool_result' && ['ORDER_REQUIRED', 'PARAM_NAME_INVALID', 'ADDRESS_SOURCE_REQUIRED'].includes(String(event.payload.error_code))))) qualified.add(id);
     const pending = [...states].filter(([, state]) => state === '待确认');
     assert.ok(pending.length <= 1, `multiple pending proposals at seq ${event.seq}`);
-    if (pending.length) assert.equal(pending[0][0], [...states].find(([, state]) => !terminal.has(state))?.[0]);
+    if (pending.length) assert.equal(pending[0][0], [...qualified].find(key => !terminal.has(states.get(key)!)));
   }
 }
 

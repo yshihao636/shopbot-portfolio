@@ -1,0 +1,9 @@
+{"seq": 10, "actor": "system", "type": "task_state", "task_id": "t1", "goal_id": "g2", "payload": {"state": "待补充", "task_id": "t1"}}
+{"seq": 23, "actor": "system", "type": "task_state", "task_id": "t1", "goal_id": "g2", "payload": {"state": "待确认", "task_id": "t1"}}
+{"seq": 24, "actor": "system", "type": "confirm_request", "task_id": "t1", "goal_id": "g2", "payload": {"action": "execute_refund", "task_id": "t1", "params_hash": "p3"}}
+{"seq": 25, "actor": "system", "type": "tool_result", "task_id": "t1", "goal_id": "g2", "payload": {"tool_name": "T06", "output": {"status": "needs_confirmation", "task": {"state": "待确认", "task_id": "t1", "params_hash": "p3", "params": {}}}}}
+{"seq": 28, "actor": "user", "type": "user_confirm", "task_id": "t1", "goal_id": "g2", "payload": {"action": "execute_refund", "channel": "card", "task_id": "t1", "params_hash": "p3"}}
+{"seq": 42, "actor": "system", "type": "task_state", "task_id": "t1", "goal_id": "g2", "payload": {"state": "待审核", "task_id": "t1"}}
+{"seq": 46, "actor": "system", "type": "tool_result", "task_id": "t1", "goal_id": "g2", "payload": {"tool_name": "T06", "output": {"status": "pending_review", "task": {"state": "待审核", "task_id": "t1", "params_hash": "p3", "params": {}}}}}
+{"seq": 65, "actor": "system", "type": "task_state", "task_id": "t1", "goal_id": "g2", "payload": {"state": "已提交", "task_id": "t1"}}
+{"seq": 66, "actor": "system", "type": "tool_result", "task_id": "t1", "goal_id": "g2", "payload": {"tool_name": "T06", "output": {"status": "ok", "task": {"state": "已提交", "task_id": "t1", "params_hash": "p3", "params": {}}}}}

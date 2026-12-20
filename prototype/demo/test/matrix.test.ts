@@ -65,8 +65,9 @@ function toolsFromDocument(cell: string): string[] {
 test('配置逐行对照用户确认的矩阵文档，包括分组动作和 system 兜底', () => {
   const document = readFileSync(new URL('../../../docs/demo/动作矩阵与状态契约.md', import.meta.url), 'utf8');
   const config = JSON.parse(readFileSync(new URL('../config/action-matrix.json', import.meta.url), 'utf8'));
-  assert.match(document, /状态：v1\.1，用户已确认/);
-  assert.equal(config.version, 'm3-v1.1');
+  assert.match(document, /状态：v1\.2，用户已确认/);
+  assert.equal(config.version, 'm3-v1.2');
+  assert.equal(config.confirmed_rules.price_protect_repeat_hard_deny, true);
   assert.equal(config.provisional_rules, undefined);
   assert.deepEqual(config.confirmed_rules.review_rules_include_5_4_items, [2, 3, 5, 6, 7, 8, 9, 10]);
   assert.equal(config.confirmed_rules.multi_system_conflict_as_r5, true);
@@ -212,7 +213,7 @@ test('R4 审核条件按可信金额、频次及 5.4 编号判定，严格排除
   assert.ok(reasons('price_protect_payout', { order_id: 'SO-B', amount: 201 }).includes('price_protect_amount_abnormal'));
   const counts = createMockState('U1', [], { user: { refund_count_30d: 3, compensation_count_today: 1 }, orders: { 'SO-B': { price_protect_count: 1 }, 'SO-C': { address_change_count: 1 } } });
   assert.ok(!reasons('execute_refund', { order_id: 'SO-E' }, counts).includes('prd_5_4_2'));
-  assert.ok(reasons('price_protect_payout', { order_id: 'SO-B', amount: 200 }, counts).includes('price_protect_already_used'));
+  assert.ok(!reasons('price_protect_payout', { order_id: 'SO-B', amount: 200 }, counts).includes('price_protect_already_used'));
   assert.ok(reasons('modify_unshipped_address', { order_id: 'SO-C' }, counts).includes('address_already_changed'));
   assert.ok(reasons('issue_compensation_coupon', { order_id: 'SO-B', amount: 159.9 }, counts).includes('daily_compensation_already_used'));
   assert.ok(!reasons('issue_compensation_coupon', { order_id: 'SO-B', amount: 159.9 }, counts).includes('compensation_amount_gt_10pct'));

@@ -19,34 +19,29 @@
     ["A08", "用户反馈", "feedback"], ["A05", "会话审计", "audit"], ["A06", "人工工作台", "workbench"],
     ["A09", "知识库", "knowledge"], ["A04", "安全护栏", "guardrails"], ["A07", "灰度发布", "rollout"]
   ];
-  /* ---------- 对外链接（回填清单：唯一需要改的地方） ----------
-     repo：公开 GitHub 仓库根地址，ticket 13 建库后回填，例 "https://github.com/<owner>/<repo>"
-     demo：公网 Demo，ticket 07 上线后回填，例 "https://demo.velox26.eu.cc"
-     为 null 时顶栏对应项显示为“即将公开 / 即将上线”，不可点。 */
-  var LINKS = { repo: "https://github.com/yshihao636/shopbot-portfolio", demo: null };
   var LOCAL = location.protocol === "file:";
   var IN_PAGES = /\/pages\/[^/]*$/.test(location.pathname);
   var UP = IN_PAGES ? "../" : "";
-  // 仓库内文件的地址：本地打开用相对路径；线上有仓库地址时指向 GitHub 渲染页；否则返回 null
+  var LINKS = { repo: "https://github.com/yshihao636/shopbot-portfolio", demo: UP + "../replay/index.html" };
   function repoUrl(path) {
     if (LOCAL) return UP + "../../" + path;
-    return LINKS.repo ? LINKS.repo + "/blob/main/" + path : null;
+    if (path.startsWith("portfolio/cases/")) return UP + "../" + path.slice(10).replace(/\.md$/, ".html");
+    return LINKS.repo + "/blob/main/" + path;
   }
   function topbar() {
-    function item(label, url, pendingText, on) {
-      if (!url) return '<span class="tb-item off" title="' + esc(pendingText) + '">' + label + "<small>" + esc(pendingText) + "</small></span>";
+    function item(label, url, on) {
       return '<a class="tb-item' + (on ? " on" : "") + '" href="' + url + '"' + (on ? ' aria-current="page"' : "") + ">" + label + "</a>";
     }
-    var readme = LOCAL ? UP + "../../README.md" : LINKS.repo ? LINKS.repo + "#readme" : null;
+    // 总入口页在原型目录的上一级（仓库里是 portfolio/index.html，线上是站点根目录）
     return h('<nav class="topbar" aria-label="作品集导航"><span class="tb-brand">ShopBot 作品集</span>' +
-      item("结论", readme, "仓库公开后可看") +
-      item("原型", UP + "index.html", "", true) +
-      item("Demo", LINKS.demo, "即将上线") +
-      item("仓库", LINKS.repo, "即将公开") + "</nav>");
+      item("首页", UP + "../index.html") +
+      item("原型", UP + "index.html", true) +
+      item("回放", LINKS.demo) + item("实验 13", UP + "../cases/exp13.html") + item("PRD", UP + "../prd.html") +
+      item("仓库", LINKS.repo) + "</nav>");
   }
   // 把仓库内相对链接（案例页、README）改成当前环境可用的地址；不可用时变成不可点的文字
   function fixRepoLinks(root) {
-    $$('a[href*="cases/"], a[href$="README.md"]', root).forEach(function (a) {
+    $$('a[href*="cases/"][href$=".md"], a[href$="README.md"]', root).forEach(function (a) {
       if (a.closest(".topbar")) return;
       var m = a.getAttribute("href").match(/(portfolio\/)?cases\/([\w.-]+\.md)$/);
       var url = m ? repoUrl("portfolio/cases/" + m[2]) : null;
@@ -145,10 +140,10 @@
       (n.diffs ? "<h3>与 Figma 的差异</h3>" + list(n.diffs) : "") +
       "<h3>数据身份</h3><div class='legend small'>" +
       "<div>" + idn("mock", "mock-v1") + " 业务示例事实，来自冻结 mock-v1，身份数据为合成</div>" +
-      "<div>" + idn("eval", "离线评测") + " 最新一轮离线评测（实验 10–12）的硬性检查结果，与案例页一致；点数字可看批次与出处</div>" +
+      "<div>" + idn("eval", "离线评测") + " 历史离线评测（实验 10–12）的硬性检查结果，与案例页一致；点数字可看批次与出处</div>" +
       "<div>" + idn("none", "未接入") + " 无线上数据的运营指标，不填数字</div>" +
       "<div>" + idn("sim", "模拟") + " 前端按状态契约推演的交互状态，不是评测事实</div>" +
-      "<div>" + idn("pending", "未重测") + " 最新一轮没有重新测量或不进结论的指标，只保留定义，不显示数值</div></div>" +
+      "<div>" + idn("pending", "未重测") + " 实验 10–12 没有重新测量或不进结论的指标，只保留定义，不显示数值</div></div>" +
       "<h3>全部页面</h3><div class='pg'>" + links + "</div>" +
       "<p class='mt16'><a class='proto-btn' href='../index.html'>返回原型目录</a></p></aside>";
     var wrap = document.createElement("div");

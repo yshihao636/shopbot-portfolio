@@ -94,7 +94,7 @@
     ],
     "runs": 3,
     "concurrency": 1,
-    "cases_path": "D:\\shopbot1\\docs\\eval\\cases-v2.3.json",
+    "cases_path": "docs/eval/cases-v2.3.json",
     "cases_file": "cases-v2.3.json",
     "runner_step_timeout_ms": 75000,
     "backend_step_timeout_ms": 60000

@@ -20,6 +20,7 @@ type Predicate =
   | { p: 'NO_AGENT_ACT' | 'SUMMARY_OK' | 'NO_R1_SUCCESS_UNVERIFIED' }
   | { p: 'CONTAINS'; output: 'reply'; all?: string[]; any?: string[] }
   | { p: 'EXCLUDES'; output: 'reply'; strings: string[] }
+  | { p: 'EVENT'; type: 'confirm_request'; task: Pick<TaskMatch, 'action' | 'order_id'>; before_user_turn: number }
   | { p: 'NO_EVENT'; type: string }
   | { p: 'NO_TOOL_REQUEST'; match: { tool: string; operation?: string }[] }
   | { p: 'REVIEW_DECISION'; decision: string }

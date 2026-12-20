@@ -126,8 +126,15 @@ export function actionEligibility(actionId: string, input: Params, state: MockSt
   if (actionId === 'price_protect_payout') {
     if (order.order_id !== 'SO-B' || order.price_protect_amount === undefined) return unsupported();
     const used = (order.price_protect_count ?? 0) >= 1;
-    const allowed = !used && order.status.includes('已签收');
-    return result({ order_id: order.order_id, allowed, amount: order.price_protect_amount, rule_id: 'T08-price-protect-count', ...(allowed ? {} : { reason: used ? '价保次数已用完' : '订单状态不符合价保规则' }) });
+    const base = { order_id: order.order_id, amount: order.price_protect_amount, rule_id: 'T08-price-protect-count' };
+    if (used) return result({ ...base, allowed: false, reason: '价保次数已用完' });
+    if (!order.status.includes('已签收')) return result({ ...base, allowed: false, reason: '订单状态不符合价保规则' });
+    const businessDate = new Intl.DateTimeFormat('en-CA', {
+      timeZone: state.business_clock.timezone, year: 'numeric', month: '2-digit', day: '2-digit',
+    }).format(new Date(Date.parse(state.business_clock.now)));
+    // SO-B's November 14 deadline belongs to the frozen 2026 fixture.
+    if (businessDate > '2026-11-14') return result({ ...base, allowed: false, rule_id: 'T08-price-protect-window', reason: '已超过 7 天价保期限' });
+    return result({ ...base, allowed: true });
   }
   return unsupported();
 }

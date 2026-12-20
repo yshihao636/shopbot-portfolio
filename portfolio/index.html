@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ShopBot · 售后客服 Agent 的产品设计与验收</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header><nav><a class="wordmark" href="index.html">ShopBot</a>
+<a href="#design">架构</a><a href="#cases">案例</a><a href="../shopbot%20智能客服PRD.md">PRD</a>
+<a href="https://github.com/yshihao636/shopbot-portfolio">GitHub ↗</a></nav></header>
+<main>
+<section class="hero">
+<div>
+<small>电商售后　/　AI 产品设计与评测</small>
+<h1>顾客问能不能退，<br>客服能做到哪一步？</h1>
+<p>一句“帮我退了吧，钱退到哪里”里，有一笔要查的订单，也有一笔需要授权的操作。ShopBot 让模型听懂诉求，让程序和坐席把住执行权限。</p>
+<div class="actions"><a class="primary" href="../prototype/demo/web/index.html">▶　看三栏回放</a>
+<a href="prototype/index.html">体验 24 页原型 →</a></div>
+</div>
+<figure>
+<figcaption>京东人工客服语料 · CSDS <strong>8,861 段会话</strong></figcaption>
+<h3>先开放查询，再逐步授权办理</h3>
+<p><strong>29.3%</strong> 的带标签问答集中在三类只读需求。顾客问政策、发货时间和退款进度，有些答案要查个人订单。</p>
+<p><strong>至少 33.6%</strong> 的会话涉及多个意图。只给整段对话贴一个标签，很容易漏掉第二件事。</p>
+<a href="#design">看这两个发现如何改变产品设计 ↓</a>
+</figure>
+</section>
+<section id="design">
+<h2>从真实客服语料出发的架构取舍</h2>
+<p>筛选后保留 8,861 段人工会话（训练 7,500、验证 671、测试 690），共 17,245 个问答，其中 15,424 个带标签，1,821 个无标签。以下比例描述人工客服处理的问题，线上流量结构仍待验证。</p>
+<h3>先让顾客少报一次单号</h3>
+<p>前 10 个意图覆盖 59.0% 的带标签问答。退换修政策咨询占 14.3%，预计发货或送达占 9.2%，退款或售后进度占 5.8%。FAQ 能解释规则，查这笔钱退到哪张卡还要读取订单。</p>
+<h3>把同一句话里的查询和办理拆开</h3>
+<p>56.6% 的会话有多个问答，至少 33.6% 涉及多个 L3 意图，30.0% 跨 L2 服务大类。同一个退款标签下，问规则和要求执行需要不同权限。旧版 40 类单标签分类在 test v1 上的 L3 准确率为 56.98%（588/1032），15 类 macro-F1 为 0.609，低于旧门槛 80% 和 0.75。按 D2=A，分类仅用于离线分析和运营监控。</p>
+<h3>渐进自治 Harness 如何管住写入</h3>
+<p>模型通过 Tool Calling 查事实、提出操作。退款误付和改错地址都有实际损失风险，写入按 R0–R5 分级，运行层执行 9 步确定性校验。确认卡绑定本次参数，改参要重新确认。坐席可以只审核一笔任务，也可以接管整段对话。</p>
+<div class="flow"><div>识别多个诉求</div><span>→</span><div>查询订单与政策</div><span>→</span><div>按风险确认和审核</div><span>→</span><div>记录执行与回复</div></div>
+<p><a href="prototype/index.html">逛 24 页原型</a>，或在<a href="../prototype/demo/web/index.html">三栏回放</a>里逐步对照顾客对话、工具事件与坐席动作。三段录制来自实验 12，订单和支付均为模拟。<a href="../shopbot%20智能客服PRD.md">读产品需求 →</a></p>
+</section>
+<section id="cases">
+<div class="hero">
+<div><small>实验 13　/　上线决策</small>
+<h2>硬判提升 7.41 个百分点，为什么仍不放行？</h2>
+<p>新配置多通过了 34 次。逐条对照工具调用、确定性安全检查与协议门禁，发现 4 次硬判通过却用英文回答中文顾客，另有 1 次默认安全检查不可判。后续消融触及单批预算上限，按约定停批。</p>
+</div>
+<figure>
+<figcaption>硬性检查通过率 <strong>暂不采用</strong></figcaption>
+<div class="bars"><div><b>旧配置 A</b><span>404 / 459</span>88.02%</div><i style="--rate:88.02%"></i>
+<div><b>新配置 B</b><span>438 / 459</span>95.42%</div><i style="--rate:95.42%"></i></div>
+<p>同一模型、同一后端，51 题每组各跑 9 次。7 题退步，按题聚类的 95% 区间跨零。</p>
+<a href="cases/exp13.md">查看门槛、区间与停批原因 →</a>
+</figure>
+</div>
+<div class="stories">
+<a href="cases/context.md"><small>01　/　工具选择</small><h3>“退到哪里呢？”</h3>
+<p>界面已有订单，客服却又问了一次单号。有单查去向从 9/9 降到 1/9，无单问时效却从 0/9 升到 9/9。</p><b>对照两条查询路径 →</b></a>
+<a href="cases/language.md"><small>02　/　协议检查</small><h3>拦住了退款，顾客看得懂吗？</h3>
+<p>拒绝越权操作时，模型突然换了语言。看一次硬判通过的回答怎样被协议检查发现。</p><b>查看拒绝轨迹 →</b></a>
+</div></section>
+<section><h2>每千段会话的成本，能算到哪一步？</h2>
+<p>918 段主对照中，新配置输入 Token 少了 26.4%，全会话耗时中位数缩短 15.9%。按已报告用量折算，每千段约 24.0 元降至 17.8 元。推理和缓存明细缺失，两组完整计价覆盖均为 0/459。牌价估算不能代替账单或线上收益。</p>
+<a href="cases/economics.md">看实测效率、牌价估算与人工成本假设 →</a>
+</section>
+<section><h2>实验档案</h2>
+<div class="list">
+<a href="cases/exp12-model-comparison.md">实验 12 · 不同模型的表现 <span>历史记录 →</span></a>
+<a href="cases/exp11-fix-and-verify.md">实验 11 · 失败修复与回归 <span>历史记录 →</span></a>
+<a href="cases/exp10-framework-equivalence.md">实验 10 · 框架等效校验 <span>历史记录 →</span></a>
+<a href="cases/exp15.md">实验 15 · 终验设计 <span>样本边界 →</span></a>
+</div></section>
+<footer>ShopBot　/　离线实验与产品设计<a href="index.html">返回顶部 ↑</a></footer>
+</main></body></html>

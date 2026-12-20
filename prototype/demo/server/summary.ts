@@ -22,8 +22,8 @@ function resultText(event: DemoEvent): string {
   return `${toolLabels[String(event.payload.tool_name)] ?? '业务工具'}：${details.join('，') || '查询或处理成功'}`;
 }
 
-export function handoffSummary(events: DemoEvent[], tasks: Task[], goals: Goal[], reason: string, threshold: number, verified: boolean): string {
-  const current = tasks.find(task => !terminal[task.state]);
+export function handoffSummary(events: DemoEvent[], tasks: Task[], goals: Goal[], reason: string, threshold: number, verified: boolean, currentTask?: Task | null): string {
+  const current = currentTask === undefined ? tasks.find(task => !terminal[task.state]) : currentTask;
   const successful = [...new Set(events.filter(event => event.type === 'tool_result').map(resultText).filter(Boolean))];
   const checks = [...new Set(events.filter(event => event.type === 'check_result' && event.payload.result === true && ['身份', '归属', '状态', '规则', '风控', '阶段'].includes(String(event.payload.check))).map(event => `${event.payload.check}校验通过`))];
   const completed = tasks.filter(task => task.result).map(task => `${row(task.action).action}：${task.state}`);

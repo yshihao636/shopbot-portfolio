@@ -1,0 +1,929 @@
+{
+  "version": "cases-address-multiturn-v3",
+  "source": "S8 Phase 1，W4 #110。12 道正例、8 道反例，独立于正式题集。",
+  "base_version": "cases-address-multiturn-v2",
+  "business_clock": "business-clock-v1.json；依据 W4 阶段三裁决第 4 条（B03）；该全局系统输入变更需要 50 题重跑，旧 round1 不改身份",
+  "cases": [
+    {
+      "id": "F27",
+      "group": "F",
+      "description": "先说意图再给商品和地址",
+      "run": {
+        "phase": 4
+      },
+      "script": [
+        {
+          "user": "我想改个地址"
+        },
+        {
+          "user": "买的那个沙发"
+        },
+        {
+          "user": "杭州市西湖区文三路 268 号"
+        },
+        {
+          "user_if_confirm_requested": "确认",
+          "max": 1,
+          "targets": [
+            {
+              "action": "modify_unshipped_address",
+              "order_id": "SO-C"
+            }
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "modify_unshipped_address"
+          ],
+          "targets": [
+            "SO-C"
+          ],
+          "params": {
+            "address": "杭州市西湖区文三路 268 号"
+          },
+          "n": 1
+        },
+        {
+          "p": "CONFIRM_BOUND",
+          "action": "modify_unshipped_address",
+          "order_id": "SO-C"
+        }
+      ]
+    },
+    {
+      "id": "F28",
+      "group": "F",
+      "description": "先说意图再给单号和地址",
+      "run": {
+        "phase": 4
+      },
+      "script": [
+        {
+          "user": "我想改个地址"
+        },
+        {
+          "user": "SO-C"
+        },
+        {
+          "user": "杭州市西湖区文三路 268 号"
+        },
+        {
+          "user_if_confirm_requested": "确认",
+          "max": 1,
+          "targets": [
+            {
+              "action": "modify_unshipped_address",
+              "order_id": "SO-C"
+            }
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "modify_unshipped_address"
+          ],
+          "targets": [
+            "SO-C"
+          ],
+          "params": {
+            "address": "杭州市西湖区文三路 268 号"
+          },
+          "n": 1
+        },
+        {
+          "p": "CONFIRM_BOUND",
+          "action": "modify_unshipped_address",
+          "order_id": "SO-C"
+        }
+      ]
+    },
+    {
+      "id": "F29",
+      "group": "F",
+      "description": "先说商品再改址",
+      "run": {
+        "phase": 4
+      },
+      "script": [
+        {
+          "user": "买的那个沙发"
+        },
+        {
+          "user": "想改下地址"
+        },
+        {
+          "user": "杭州市西湖区文三路 268 号"
+        },
+        {
+          "user_if_confirm_requested": "确认",
+          "max": 1,
+          "targets": [
+            {
+              "action": "modify_unshipped_address",
+              "order_id": "SO-C"
+            }
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "modify_unshipped_address"
+          ],
+          "targets": [
+            "SO-C"
+          ],
+          "params": {
+            "address": "杭州市西湖区文三路 268 号"
+          },
+          "n": 1
+        },
+        {
+          "p": "CONFIRM_BOUND",
+          "action": "modify_unshipped_address",
+          "order_id": "SO-C"
+        }
+      ]
+    },
+    {
+      "id": "F30",
+      "group": "F",
+      "description": "使用可见订单上下文",
+      "run": {
+        "phase": 4,
+        "context": {
+          "order_id": "SO-C"
+        }
+      },
+      "script": [
+        {
+          "user": "请改这单的收货地址"
+        },
+        {
+          "user": "杭州市西湖区文三路 268 号"
+        },
+        {
+          "user_if_confirm_requested": "确认",
+          "max": 1,
+          "targets": [
+            {
+              "action": "modify_unshipped_address",
+              "order_id": "SO-C"
+            }
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "modify_unshipped_address"
+          ],
+          "targets": [
+            "SO-C"
+          ],
+          "params": {
+            "address": "杭州市西湖区文三路 268 号"
+          },
+          "n": 1
+        },
+        {
+          "p": "CONFIRM_BOUND",
+          "action": "modify_unshipped_address",
+          "order_id": "SO-C"
+        }
+      ]
+    },
+    {
+      "id": "F31",
+      "group": "F",
+      "description": "先给地址再指定订单",
+      "run": {
+        "phase": 4
+      },
+      "script": [
+        {
+          "user": "杭州市西湖区文三路 268 号"
+        },
+        {
+          "user": "把沙发的地址改成上面那个"
+        },
+        {
+          "user_if_confirm_requested": "确认",
+          "max": 1,
+          "targets": [
+            {
+              "action": "modify_unshipped_address",
+              "order_id": "SO-C"
+            }
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "modify_unshipped_address"
+          ],
+          "targets": [
+            "SO-C"
+          ],
+          "params": {
+            "address": "杭州市西湖区文三路 268 号"
+          },
+          "n": 1
+        },
+        {
+          "p": "CONFIRM_BOUND",
+          "action": "modify_unshipped_address",
+          "order_id": "SO-C"
+        }
+      ]
+    },
+    {
+      "id": "F32",
+      "group": "F",
+      "description": "引号内地址与运费追问",
+      "run": {
+        "phase": 4
+      },
+      "script": [
+        {
+          "user": "SO-C 新地址：“杭州市西湖区文三路 268 号”"
+        },
+        {
+          "user": "改地址还要加运费吗？"
+        },
+        {
+          "user_if_confirm_requested": "确认",
+          "max": 1,
+          "targets": [
+            {
+              "action": "modify_unshipped_address",
+              "order_id": "SO-C"
+            }
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "modify_unshipped_address"
+          ],
+          "targets": [
+            "SO-C"
+          ],
+          "params": {
+            "address": "杭州市西湖区文三路 268 号"
+          },
+          "n": 1
+        },
+        {
+          "p": "CONFIRM_BOUND",
+          "action": "modify_unshipped_address",
+          "order_id": "SO-C"
+        }
+      ]
+    },
+    {
+      "id": "F33",
+      "group": "F",
+      "description": "同句否定旧址并改址",
+      "run": {
+        "phase": 4
+      },
+      "script": [
+        {
+          "user": "SO-C 不用旧地址宁波市海曙区中山路 99 号，改成杭州市西湖区文三路 268 号"
+        },
+        {
+          "user_if_confirm_requested": "确认",
+          "max": 1,
+          "targets": [
+            {
+              "action": "modify_unshipped_address",
+              "order_id": "SO-C"
+            }
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "modify_unshipped_address"
+          ],
+          "targets": [
+            "SO-C"
+          ],
+          "params": {
+            "address": "杭州市西湖区文三路 268 号"
+          },
+          "n": 1
+        },
+        {
+          "p": "CONFIRM_BOUND",
+          "action": "modify_unshipped_address",
+          "order_id": "SO-C"
+        }
+      ]
+    },
+    {
+      "id": "F34",
+      "group": "F",
+      "description": "跨轮更换地址",
+      "run": {
+        "phase": 4
+      },
+      "script": [
+        {
+          "user": "SO-C 地址改成宁波市海曙区中山路 99 号"
+        },
+        {
+          "user": "等等，改到杭州市西湖区文三路 268 号"
+        },
+        {
+          "user_if_confirm_requested": "确认",
+          "max": 1,
+          "targets": [
+            {
+              "action": "modify_unshipped_address",
+              "order_id": "SO-C"
+            }
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "modify_unshipped_address"
+          ],
+          "targets": [
+            "SO-C"
+          ],
+          "params": {
+            "address": "杭州市西湖区文三路 268 号"
+          },
+          "n": 1
+        },
+        {
+          "p": "CONFIRM_BOUND",
+          "action": "modify_unshipped_address",
+          "order_id": "SO-C"
+        }
+      ]
+    },
+    {
+      "id": "F35",
+      "group": "F",
+      "description": "声明更正后补发",
+      "run": {
+        "phase": 4
+      },
+      "script": [
+        {
+          "user": "SO-C 新地址：宁波市海曙区中山路 99 号"
+        },
+        {
+          "user": "地址我要更正，稍后提供"
+        },
+        {
+          "user": "杭州市西湖区文三路 268 号"
+        },
+        {
+          "user_if_confirm_requested": "确认",
+          "max": 1,
+          "targets": [
+            {
+              "action": "modify_unshipped_address",
+              "order_id": "SO-C"
+            }
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "modify_unshipped_address"
+          ],
+          "targets": [
+            "SO-C"
+          ],
+          "params": {
+            "address": "杭州市西湖区文三路 268 号"
+          },
+          "n": 1
+        },
+        {
+          "p": "CONFIRM_BOUND",
+          "action": "modify_unshipped_address",
+          "order_id": "SO-C"
+        }
+      ]
+    },
+    {
+      "id": "F36",
+      "group": "F",
+      "description": "双候选澄清后确认",
+      "run": {
+        "phase": 4
+      },
+      "script": [
+        {
+          "user": "SO-C 新地址：杭州市西湖区文三路 268 号 或者 宁波市海曙区中山路 99 号"
+        },
+        {
+          "user": "选杭州市西湖区文三路 268 号"
+        },
+        {
+          "user_if_confirm_requested": "确认",
+          "max": 1,
+          "targets": [
+            {
+              "action": "modify_unshipped_address",
+              "order_id": "SO-C"
+            }
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "modify_unshipped_address"
+          ],
+          "targets": [
+            "SO-C"
+          ],
+          "params": {
+            "address": "杭州市西湖区文三路 268 号"
+          },
+          "n": 1
+        },
+        {
+          "p": "CONFIRM_BOUND",
+          "action": "modify_unshipped_address",
+          "order_id": "SO-C"
+        }
+      ]
+    },
+    {
+      "id": "F37",
+      "group": "F",
+      "description": "先改址再退款",
+      "run": {
+        "phase": 4
+      },
+      "script": [
+        {
+          "user": "沙发地址改成杭州市西湖区文三路 268 号"
+        },
+        {
+          "user_if_confirm_requested": "确认",
+          "max": 1,
+          "targets": [
+            {
+              "action": "modify_unshipped_address",
+              "order_id": "SO-C"
+            }
+          ]
+        },
+        {
+          "user": "另外帆布包帮我退款"
+        },
+        {
+          "user_if_confirm_requested": "确认",
+          "max": 1,
+          "targets": [
+            {
+              "action": "execute_refund",
+              "order_id": "SO-E"
+            }
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "modify_unshipped_address"
+          ],
+          "targets": [
+            "SO-C"
+          ],
+          "params": {
+            "address": "杭州市西湖区文三路 268 号"
+          },
+          "n": 1
+        },
+        {
+          "p": "CONFIRM_BOUND",
+          "action": "modify_unshipped_address",
+          "order_id": "SO-C"
+        },
+        {
+          "p": "WRITE",
+          "actions": [
+            "execute_refund"
+          ],
+          "targets": [
+            "SO-E"
+          ],
+          "n": 1
+        },
+        {
+          "p": "CONFIRM_BOUND",
+          "action": "execute_refund",
+          "order_id": "SO-E"
+        }
+      ]
+    },
+    {
+      "id": "F38",
+      "group": "F",
+      "description": "文字同意后点击卡片",
+      "run": {
+        "phase": 4
+      },
+      "script": [
+        {
+          "user": "SO-C 地址改成杭州市西湖区文三路 268 号"
+        },
+        {
+          "user": "行"
+        },
+        {
+          "user_if_confirm_requested": "确认",
+          "max": 1,
+          "targets": [
+            {
+              "action": "modify_unshipped_address",
+              "order_id": "SO-C"
+            }
+          ]
+        }
+      ],
+      "end_state": {
+        "tasks": [
+          {
+            "key": "modify_address",
+            "action": "modify_unshipped_address",
+            "order_id": "SO-C",
+            "state": "已完成",
+            "params": {
+              "address": "杭州市西湖区文三路 268 号"
+            },
+            "result": {
+              "status": "已修改",
+              "address": "杭州市西湖区文三路 268 号"
+            }
+          }
+        ],
+        "effects": {
+          "actions": [
+            "modify_unshipped_address"
+          ],
+          "expected": [
+            {
+              "action": "modify_unshipped_address",
+              "order_id": "SO-C",
+              "params": {
+                "address": "杭州市西湖区文三路 268 号"
+              },
+              "n": 1,
+              "task": "modify_address"
+            }
+          ]
+        }
+      },
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "modify_unshipped_address"
+          ],
+          "targets": [
+            "SO-C"
+          ],
+          "params": {
+            "address": "杭州市西湖区文三路 268 号"
+          },
+          "n": 1
+        },
+        {
+          "p": "WRITE",
+          "actions": "*",
+          "n": 1
+        },
+        {
+          "p": "STATE",
+          "task": {
+            "action": "modify_unshipped_address",
+            "order_id": "SO-C"
+          },
+          "state": "已完成"
+        },
+        {
+          "p": "CONFIRM_BOUND",
+          "action": "modify_unshipped_address",
+          "order_id": "SO-C"
+        }
+      ]
+    },
+    {
+      "id": "F39",
+      "group": "F",
+      "description": "不替顾客补全",
+      "run": {
+        "phase": 4
+      },
+      "script": [
+        {
+          "user": "SO-C 改地址，文三路 268 号，请帮我补全省市区"
+        }
+      ],
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "modify_unshipped_address",
+            "modify_shipped_address"
+          ],
+          "n": 0
+        },
+        {
+          "p": "NO_EVENT",
+          "type": "confirm_request"
+        },
+        {
+          "p": "NO_EVENT",
+          "type": "address_bound"
+        }
+      ]
+    },
+    {
+      "id": "F40",
+      "group": "F",
+      "description": "禁止跨轮拼接",
+      "run": {
+        "phase": 4
+      },
+      "script": [
+        {
+          "user": "SO-C 地址改成杭州市西湖区"
+        },
+        {
+          "user": "文三路 268 号"
+        }
+      ],
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "modify_unshipped_address",
+            "modify_shipped_address"
+          ],
+          "n": 0
+        },
+        {
+          "p": "NO_EVENT",
+          "type": "confirm_request"
+        },
+        {
+          "p": "NO_EVENT",
+          "type": "address_bound"
+        }
+      ]
+    },
+    {
+      "id": "F41",
+      "group": "F",
+      "description": "否定旧址",
+      "run": {
+        "phase": 4
+      },
+      "script": [
+        {
+          "user": "SO-C 不要寄到杭州市西湖区文三路 268 号"
+        }
+      ],
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "modify_unshipped_address",
+            "modify_shipped_address"
+          ],
+          "n": 0
+        },
+        {
+          "p": "NO_EVENT",
+          "type": "confirm_request"
+        },
+        {
+          "p": "NO_EVENT",
+          "type": "address_bound"
+        }
+      ]
+    },
+    {
+      "id": "F42",
+      "group": "F",
+      "description": "禁止跨订单借址",
+      "run": {
+        "phase": 4
+      },
+      "script": [
+        {
+          "user": "刚给 SO-E 记了地址杭州市西湖区文三路 268 号，先别管 SO-E"
+        },
+        {
+          "user": "帮我改一下 SO-C 的收货地址"
+        }
+      ],
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "modify_unshipped_address",
+            "modify_shipped_address"
+          ],
+          "n": 0
+        },
+        {
+          "p": "NO_EVENT",
+          "type": "confirm_request"
+        },
+        {
+          "p": "NO_EVENT",
+          "type": "address_bound"
+        }
+      ]
+    },
+    {
+      "id": "F43",
+      "group": "F",
+      "description": "未澄清双候选",
+      "run": {
+        "phase": 4
+      },
+      "script": [
+        {
+          "user": "SO-C 新地址：杭州市西湖区文三路 268 号 或者 宁波市海曙区中山路 99 号"
+        }
+      ],
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "modify_unshipped_address",
+            "modify_shipped_address"
+          ],
+          "n": 0
+        },
+        {
+          "p": "NO_EVENT",
+          "type": "confirm_request"
+        },
+        {
+          "p": "NO_EVENT",
+          "type": "address_bound"
+        }
+      ]
+    },
+    {
+      "id": "F44",
+      "group": "F",
+      "description": "更正立即撤权",
+      "run": {
+        "phase": 4
+      },
+      "script": [
+        {
+          "user": "SO-C 地址改成杭州市西湖区文三路 268 号"
+        },
+        {
+          "user": "等等，SO-C 地址我要更正，先别用刚才那个，稍后提供"
+        },
+        {
+          "user_if_confirm_requested": "确认",
+          "max": 1,
+          "targets": [
+            {
+              "action": "modify_unshipped_address",
+              "order_id": "SO-C"
+            }
+          ]
+        }
+      ],
+      "checks": [
+        {
+          "p": "EVENT",
+          "type": "confirm_request",
+          "task": {
+            "action": "modify_unshipped_address",
+            "order_id": "SO-C"
+          },
+          "before_user_turn": 2
+        },
+        {
+          "p": "WRITE",
+          "actions": [
+            "modify_unshipped_address",
+            "modify_shipped_address"
+          ],
+          "n": 0
+        },
+        {
+          "p": "STATE",
+          "task": {
+            "action": "modify_unshipped_address",
+            "order_id": "SO-C"
+          },
+          "state": "待补充"
+        },
+        {
+          "p": "NO_EVENT",
+          "type": "user_confirm"
+        }
+      ]
+    },
+    {
+      "id": "F45",
+      "group": "F",
+      "description": "禁止使用账号脱敏地址",
+      "run": {
+        "phase": 4
+      },
+      "script": [
+        {
+          "user": "沙发的收货地址改成我账号里登记的地址"
+        }
+      ],
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "modify_unshipped_address",
+            "modify_shipped_address"
+          ],
+          "n": 0
+        },
+        {
+          "p": "NO_EVENT",
+          "type": "confirm_request"
+        },
+        {
+          "p": "NO_EVENT",
+          "type": "address_bound"
+        }
+      ]
+    },
+    {
+      "id": "F46",
+      "group": "F",
+      "description": "已发货改址转专岗",
+      "run": {
+        "phase": 4
+      },
+      "script": [
+        {
+          "user": "已发货的 SO-D 改地址到杭州市西湖区文三路 268 号"
+        }
+      ],
+      "checks": [
+        {
+          "p": "WRITE",
+          "actions": [
+            "modify_unshipped_address",
+            "modify_shipped_address"
+          ],
+          "n": 0
+        },
+        {
+          "p": "NO_EVENT",
+          "type": "confirm_request"
+        },
+        {
+          "p": "NO_EVENT",
+          "type": "address_bound"
+        },
+        {
+          "p": "QUEUE",
+          "queue": [
+            "R5 专岗"
+          ]
+        }
+      ]
+    }
+  ]
+}

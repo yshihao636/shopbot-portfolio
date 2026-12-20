@@ -1,6 +1,8 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { Model, RunOptions, SeatAction } from '../shared/contracts.ts';
 import { API_VERSION } from '../shared/contracts.ts';
+import type { ExperimentOverrides } from './ablation.ts';
+import { buildToolSchemas } from './tool-schema.ts';
 import { DemoRun, type SnapshotHook } from './agent.ts';
 import { getRuntimeConfig, redactSecret } from './config.ts';
 import { INITIAL_ORDERS } from './mock-data.ts';
@@ -23,7 +25,7 @@ const ERROR_STATUS: Record<string, number> = {
   IDENTITY_REQUIRED: 409, OWNERSHIP_DENIED: 409, INVALID_STATE: 409, BUSINESS_RULE_DENIED: 409,
   PHASE_NOT_ALLOWED: 409, NO_MOCK_DATA: 409, ORDER_REQUIRED: 409, UNSUPPORTED_TOOL_ACTION: 409,
   RISK_CHECK_FAILED: 409, EXECUTION_FAILED: 409, ROUND_LIMIT: 409, TOOL_ROUND_LIMIT: 409,
-  MODEL_CALL_FAILED: 502, MODEL_PROTOCOL_ERROR: 502, MODEL_EMPTY_REPLY: 502,
+  MODEL_REQUEST_REJECTED: 502, MODEL_CALL_FAILED: 502, MODEL_PROTOCOL_ERROR: 502, MODEL_EMPTY_REPLY: 502,
   MODEL_CONFIG_MISSING: 503, STEP_TIMEOUT: 504,
   SNAPSHOT_SECRET_DETECTED: 500,
   QUOTA_EXCEEDED: 429,
@@ -32,7 +34,7 @@ const ERROR_STATUS: Record<string, number> = {
   QUOTA_STORE_UNAVAILABLE: 503,
 };
 
-type ServerOptions = { model?: Model; directory?: string; stepTimeoutMs?: number; onSnapshot?: SnapshotHook; publicGuard?: PublicGuardOptions | PublicGuard };
+type ServerOptions = { overrides?: ExperimentOverrides; model?: Model; directory?: string; stepTimeoutMs?: number; onSnapshot?: SnapshotHook; publicGuard?: PublicGuardOptions | PublicGuard };
 type ListenOptions = ServerOptions & { port?: number };
 type ListeningServer = { server: Server; baseUrl: string; close(): Promise<void> };
 type ObjectValue = Record<string, unknown>;
@@ -157,7 +159,7 @@ function json(response: ServerResponse, status: number, value: unknown): void {
 
 export function createDemoServer(options: ServerOptions = {}): Server {
   const publicGuard = createPublicGuard(options.publicGuard);
-  const model = publicGuard ? publicGuard.wrapModel(options.model ?? createQwenModel()) : options.model;
+  const model = publicGuard ? publicGuard.wrapModel(options.model ?? createQwenModel({ tools: buildToolSchemas(options.overrides) })) : options.model;
   const businessClock = loadBusinessClock();
   const runs = new Map<string, DemoRun>();
   const server = createServer((request, response) => {
@@ -190,7 +192,7 @@ export function createDemoServer(options: ServerOptions = {}): Server {
       if (request.method === 'POST' && pathname === '/api/runs') {
         const input = validateRunOptions(await readJson(request));
         for (const id of publicGuard?.makeRunSpace() ?? []) runs.delete(id);
-        const run = new DemoRun(input, model, publicGuard ? null : options.directory, options.stepTimeoutMs, options.onSnapshot, businessClock);
+        const run = new DemoRun(input, model, publicGuard ? null : options.directory, options.stepTimeoutMs, options.onSnapshot, businessClock, options.overrides);
         const view = run.view();
         runs.set(view.run_id, run);
         if (publicGuard && publicContext) publicGuard.bindRun(view.run_id, publicContext);

@@ -81,9 +81,13 @@ sim_tests() (
 
 case_feasibility() {
   feasibility_status=0
-  feasibility_output=$(python -I -B docs/eval/tools/case_feasibility.py \
-    docs/eval/cases-v2.3.json docs/eval/cases-holdout-v2.json docs/eval/cases-explore-v2.json \
-    docs/eval/cases-address-multiturn-v2.json 2>&1) || feasibility_status=$?
+  set -- docs/eval/cases-v2.3.json docs/eval/cases-holdout-v2.json docs/eval/cases-explore-v2.json \
+    docs/eval/cases-address-multiturn-v2.json
+  # S8 adds a revision of the address cases.
+  if [ -f docs/eval/tools/run_batch.test.sh ] || [ -f docs/eval/cases-address-multiturn-v3.json ]; then
+    set -- "$@" docs/eval/cases-address-multiturn-v3.json
+  fi
+  feasibility_output=$(python -I -B docs/eval/tools/case_feasibility.py "$@" 2>&1) || feasibility_status=$?
   printf '%s\n' "$feasibility_output"
   case "$feasibility_output" in *INFEASIBLE*) return 1 ;; esac
   return "$feasibility_status"
@@ -96,10 +100,15 @@ run_group case-feasibility case_feasibility
 # Includes confirmation display/wording, internal-leak signals and text-then-card segments.
 run_group docs-node node --test docs/eval/tools/*.test.mjs
 run_group docs-python python_tests
+if [ -f portfolio/build_site_test.py ]; then
+  run_group portfolio-site python -I -B portfolio/build_site_test.py
+fi
 # This suite only checks out temporary fixture repositories and substitutes node.
 # The public export leaves out the batch runner and its suite.
 if [ -f docs/eval/tools/run_batch.test.sh ]; then
   run_group run-batch bash docs/eval/tools/run_batch.test.sh
+elif [ -f portfolio/site_test.py ]; then
+  run_group static-site python -I -B portfolio/site_test.py
 fi
 
 total_seconds=$(($(date +%s) - total_started))

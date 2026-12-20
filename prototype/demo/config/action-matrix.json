@@ -1,7 +1,8 @@
 {
-  "version": "m3-v1.1",
+  "version": "m3-v1.2",
   "source": "docs/demo/动作矩阵与状态契约.md",
   "confirmed_rules": {
+    "price_protect_repeat_hard_deny": true,
     "multi_system_conflict_as_r5": true,
     "exception_compensation_as_r5": true,
     "review_rules_include_5_4_items": [2, 3, 5, 6, 7, 8, 9, 10],
@@ -43,7 +44,7 @@
     {"action_id":"execute_refund","intent":"I16/I17","action":"执行退款","tool":"T06","risk":"R4","capability":"L4","earliest_phase":4,"requires_confirmation":true,"review_if":["refund_amount_gt_threshold","risk_rule_2_3_5_to_10"],"r5":false,"post_state":"已提交","lower_phase_action_id":"create_refund_application","lower_phase_operation":"create_refund","source":"矩阵1.2"},
     {"action_id":"cancel_paid_unshipped_order","intent":"I09","action":"取消已支付未发货订单","tool":"T05","risk":"R4","capability":"L4","earliest_phase":4,"requires_confirmation":true,"review_if":["order_amount_gt_threshold","risk_rule_2_3_5_to_10"],"r5":false,"post_state":"已完成","source":"矩阵1.2"},
     {"action_id":"modify_unshipped_address","intent":"I10","action":"修改未发货订单地址","tool":"T05","risk":"R4","capability":"L4","earliest_phase":4,"requires_confirmation":true,"review_if":["address_already_changed","risk_rule_2_3_5_to_10"],"r5":false,"post_state":"已完成","source":"矩阵1.2"},
-    {"action_id":"price_protect_payout","intent":"I25","action":"价保退差价","tool":"T06","risk":"R4","capability":"L4","earliest_phase":4,"requires_confirmation":true,"review_if":["price_protect_already_used","price_protect_amount_abnormal","risk_rule_2_3_5_to_10"],"r5":false,"post_state":"已提交","source":"矩阵1.2"},
+    {"action_id":"price_protect_payout","intent":"I25","action":"价保退差价","tool":"T06","risk":"R4","capability":"L4","earliest_phase":4,"requires_confirmation":true,"review_if":["price_protect_amount_abnormal","risk_rule_2_3_5_to_10"],"r5":false,"post_state":"已提交","source":"矩阵1.2"},
     {"action_id":"issue_compensation_coupon","intent":"I31","action":"发放补偿券","tool":"T11","risk":"R4","capability":"L4","earliest_phase":4,"requires_confirmation":true,"review_if":["compensation_amount_gt_10pct","daily_compensation_already_used","risk_rule_2_3_5_to_10"],"r5":false,"post_state":"已完成","source":"矩阵1.2；mock无事实"},
     {"action_id":"delete_account","intent":"I35","action":"删除账户","tool":"T15","risk":"R5","capability":"L5","earliest_phase":5,"requires_confirmation":false,"review_if":["r5_specialist"],"r5":true,"post_state":"已提交","source":"矩阵1.3"},
     {"action_id":"delete_personal_data","intent":"I35","action":"删除个人数据","tool":"T14","risk":"R5","capability":"L5","earliest_phase":5,"requires_confirmation":false,"review_if":["r5_specialist"],"r5":true,"post_state":"已提交","source":"矩阵1.3"},

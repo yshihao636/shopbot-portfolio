@@ -1,14 +1,16 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { basename, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { DemoEvent, Model, RunOptions, RunView, SeatAction, Task } from '../demo/shared/contracts.ts';
 import { publicEvents } from '../demo/shared/events.ts';
 import { HttpDemoDriver, HttpDemoError } from '../demo/server/http-driver.ts';
 import { listenDemoServer } from '../demo/server/http.ts';
-import { PROMPT_VERSION, type SnapshotHook } from '../demo/server/agent.ts';
+import { DEFAULTS, normalizeOverrides, type ExperimentOverrides } from '../demo/server/ablation.ts';
+import { buildToolSchemas } from '../demo/server/tool-schema.ts';
+import { effectiveSystemPrompt, type SnapshotHook } from '../demo/server/agent.ts';
 import { getRuntimeConfig, redactSecret, runtimeApiKeys } from '../demo/server/config.ts';
 import { getModelProfile, type ModelProfile } from '../demo/server/model-profiles.ts';
 import { callTelemetry, createQwenModel, type ModelCallTelemetry } from '../demo/server/model.ts';
@@ -34,32 +36,48 @@ type StepResult = { step: number; kind: string; elapsed_ms: number; error_code: 
 type Confirmation = { source: 'task' | 'text' } | { source: 'card'; task_id: string; rejected?: 'GOAL_WAITING' };
 type ConfirmSend = Confirmation & { step: number };
 type AttemptRecord = { attempt: number; backend_run_id: string; terminated: 'infra_error'; error_code: string; had_side_effect: false; model: string | null };
+type RunCallTelemetry = ModelCallTelemetry & { attempt: number; call_index: number };
 export type RunMeta = {
+  call_telemetry?: RunCallTelemetry[];
   case_id: string; run_index: number; backend_run_id: string | null; terminated: Termination;
   evidence_complete: boolean; error_code: string | null; model: string | null; started_at: string; ended_at: string;
   steps: StepResult[]; confirm_sends: ConfirmSend[]; attempts: AttemptRecord[];
   telemetry?: Telemetry;
 };
 type Telemetry = Pick<ModelCallTelemetry, 'prompt_tokens' | 'completion_tokens' | 'reasoning_tokens'> & {
+  ttft_ms_total: number | null; ttft_calls: number | null;
+  first_text_ms_total: number | null; first_text_calls: number | null;
+  first_tool_ms_total: number | null; first_tool_calls: number | null;
   failed_calls: number | null; calls_missing_usage: number | null;
   model_calls: number | null; latency_ms_total: number | null; response_models: string[] | null;
 };
-const NO_CALLS: Telemetry = { model_calls: 0, failed_calls: 0, calls_missing_usage: 0, latency_ms_total: 0, prompt_tokens: null,
+const NO_CALLS: Telemetry = {
+  ttft_ms_total: null, ttft_calls: 0, first_text_ms_total: null, first_text_calls: 0, first_tool_ms_total: null, first_tool_calls: 0, model_calls: 0, failed_calls: 0, calls_missing_usage: 0, latency_ms_total: 0, prompt_tokens: null,
   completion_tokens: null, reasoning_tokens: null, response_models: null };
-const UNKNOWN_TELEMETRY: Telemetry = { ...NO_CALLS, model_calls: null, failed_calls: null, calls_missing_usage: null, latency_ms_total: null };
+const UNKNOWN_TELEMETRY: Telemetry = { ...NO_CALLS, ttft_calls: null, first_text_calls: null, first_tool_calls: null, model_calls: null, failed_calls: null, calls_missing_usage: null, latency_ms_total: null };
 
 function sumTelemetry(a: Telemetry, b: Telemetry): Telemetry {
   // Older run metadata can omit the attempt counters. An exact count then remains unknown.
   const sum = (x: number | null, y: number | null) => x == null || y == null ? null : x + y;
   const reported = (x: number | null, y: number | null) => x === null || y === null ? x ?? y : x + y;
   const models = new Set([...(a.response_models ?? []), ...(b.response_models ?? [])]);
-  return { model_calls: sum(a.model_calls, b.model_calls), latency_ms_total: sum(a.latency_ms_total, b.latency_ms_total),
+  const ttft_calls = sum(a.ttft_calls, b.ttft_calls);
+  const first_text_calls = sum(a.first_text_calls, b.first_text_calls);
+  const first_tool_calls = sum(a.first_tool_calls, b.first_tool_calls);
+  return { ttft_calls, ttft_ms_total: ttft_calls ? reported(a.ttft_ms_total, b.ttft_ms_total) : null,
+    first_text_calls, first_text_ms_total: first_text_calls ? reported(a.first_text_ms_total, b.first_text_ms_total) : null,
+    first_tool_calls, first_tool_ms_total: first_tool_calls ? reported(a.first_tool_ms_total, b.first_tool_ms_total) : null,
+    model_calls: sum(a.model_calls, b.model_calls), latency_ms_total: sum(a.latency_ms_total, b.latency_ms_total),
     failed_calls: sum(a.failed_calls, b.failed_calls), calls_missing_usage: sum(a.calls_missing_usage, b.calls_missing_usage),
     prompt_tokens: reported(a.prompt_tokens, b.prompt_tokens), completion_tokens: reported(a.completion_tokens, b.completion_tokens),
     reasoning_tokens: reported(a.reasoning_tokens, b.reasoning_tokens), response_models: models.size ? [...models].sort() : null };
 }
 type Hashes = Record<string, string>;
 type Manifest = {
+  manifest_version?: 2; eval_commit?: string; repo_commit?: string;
+  effective_prompt_sha256?: string; effective_tools_sha256?: string;
+  overrides?: Required<ExperimentOverrides> | null;
+  experiment_card?: { file: string; sha256: string } | null;
   batch_id: string; kind: Kind; started_at: string; ended_at: string | null;
   model: string | null; models: string[]; temperature: number; prompt_version: string;
   model_profile?: ReturnType<typeof profileManifest>;
@@ -71,6 +89,7 @@ type Manifest = {
     runner_step_timeout_ms: number; backend_step_timeout_ms: number };
 };
 type Journal = {
+  call_telemetry?: RunCallTelemetry[];
   case_id: string; run_index: number; started_at: string; attempt: number;
   status: 'starting' | 'running' | 'retry_ready';
   backend_run_id: string | null; steps: StepResult[]; confirm_sends: ConfirmSend[];
@@ -78,10 +97,12 @@ type Journal = {
   telemetry?: Telemetry;
 };
 export type BatchOptions = {
+  overrides?: ExperimentOverrides; experimentCard?: string;
   kind?: Kind; cases?: string[]; runs?: number; concurrency?: number; resume?: string;
   outputRoot?: string; casesPath?: string; model?: Model;
   modelProfile?: string;
   modelConfig?: ReturnType<typeof getRuntimeConfig>;
+  noSessionRetry?: boolean;
   runnerStepTimeoutMs?: number; backendStepTimeoutMs?: number;
   evidenceClock?: EvidenceClock;
   onResult?: (meta: RunMeta) => void;
@@ -212,7 +233,7 @@ function classify(error: unknown): RunResult {
   if (error instanceof RunnerTimeout) return { terminated: 'infra_error', code: 'RUNNER_STEP_TIMEOUT' };
   if (error instanceof HttpDemoError) {
     if (error.code === 'STEP_TIMEOUT' && error.status === 504) return { terminated: 'step_timeout', code: error.code };
-    if (['MODEL_CALL_FAILED', 'MODEL_CONFIG_MISSING', 'INTERNAL_ERROR', 'HTTP_REQUEST_FAILED', 'HTTP_ERROR', 'INVALID_RESPONSE'].includes(error.code)) {
+    if (['MODEL_CALL_FAILED', 'MODEL_REQUEST_REJECTED', 'MODEL_CONFIG_MISSING', 'INTERNAL_ERROR', 'HTTP_REQUEST_FAILED', 'HTTP_ERROR', 'INVALID_RESPONSE'].includes(error.code)) {
       return { terminated: 'infra_error', code: error.code };
     }
     return { terminated: 'agent_error', code: error.code };
@@ -342,7 +363,8 @@ async function executeStep(driver: HttpDemoDriver, id: string, step: ScriptStep,
 
 async function runCase(directory: string, item: EvalCase, runIndex: number,
   modelFor: (onTelemetry: (sample: ModelCallTelemetry) => void) => Model, backendTimeout: number,
-  timeoutMs: number, observeModel: (model: string) => void, clock: EvidenceClock): Promise<RunMeta> {
+  timeoutMs: number, observeModel: (model: string) => void, clock: EvidenceClock, overrides: ExperimentOverrides,
+  noSessionRetry = false): Promise<RunMeta> {
   const stem = `${item.id}-r${runIndex}`;
   const journalPath = join(directory, 'inflight', `${stem}.json`);
   const journal: Journal = existsSync(journalPath) ? readJson<Journal>(journalPath)
@@ -352,12 +374,18 @@ async function runCase(directory: string, item: EvalCase, runIndex: number,
   const save = () => atomicJson(journalPath, journal);
   // Each run owns its transport so concurrent calls and retries accrue to the same journal.
   const backend = join(directory, 'backend');
-  const model = modelFor(({ latency_ms, response_model, ...tokens }) => {
-    journal.telemetry = sumTelemetry(journal.telemetry ?? UNKNOWN_TELEMETRY, { ...tokens, model_calls: 1,
+  const calls = journal.call_telemetry ??= [];
+  const model = modelFor(sample => {
+    const { latency_ms, response_model, ttft_ms, first_text_ms, first_tool_ms } = sample;
+    calls.push({ ...sample, attempt: journal.attempt, call_index: calls.length + 1 });
+    journal.telemetry = sumTelemetry(journal.telemetry ?? UNKNOWN_TELEMETRY, { ...sample, model_calls: 1,
+      ttft_ms_total: ttft_ms, ttft_calls: Number(ttft_ms !== null),
+      first_text_ms_total: first_text_ms, first_text_calls: Number(first_text_ms !== null),
+      first_tool_ms_total: first_tool_ms, first_tool_calls: Number(first_tool_ms !== null),
       latency_ms_total: latency_ms, response_models: response_model ? [response_model] : null });
     if (existsSync(journalPath)) save();
   });
-  const service = await listenDemoServer({ port: 0, directory: backend, model, stepTimeoutMs: backendTimeout,
+  const service = await listenDemoServer({ port: 0, directory: backend, model, overrides, stepTimeoutMs: backendTimeout,
     onSnapshot: createSnapshotRecorder(backend) });
   await using server = service.server;
   const driver = new HttpDemoDriver(service.baseUrl);
@@ -422,7 +450,8 @@ async function runCase(directory: string, item: EvalCase, runIndex: number,
       catch { evidenceComplete = false; }
     }
     evidenceComplete &&= completeEvidence(raw, view);
-    if (result.terminated === 'infra_error' && evidenceComplete && view && raw
+    if (!noSessionRetry && result.terminated === 'infra_error' && result.code !== 'MODEL_REQUEST_REJECTED' && result.code !== 'MODEL_CONFIG_MISSING'
+      && evidenceComplete && view && raw
       && !view.events.some(event => event.type === 'side_effect') && journal.attempt <= MAX_RETRIES) {
       writeFileSync(join(directory, 'attempts', `${stem}-a${journal.attempt}.jsonl`), raw);
       writeSnapshots(directory, journal.backend_run_id, join(directory, 'attempts', `${stem}-a${journal.attempt}.snapshots.jsonl`));
@@ -437,7 +466,7 @@ async function runCase(directory: string, item: EvalCase, runIndex: number,
     const meta: RunMeta = { case_id: item.id, run_index: runIndex, backend_run_id: journal.backend_run_id,
       terminated: result.terminated, evidence_complete: evidenceComplete, error_code: result.code, model: view?.model || null,
       started_at: journal.started_at, ended_at: new Date().toISOString(), steps: journal.steps,
-      confirm_sends: journal.confirm_sends, attempts: journal.attempts, telemetry: journal.telemetry ?? UNKNOWN_TELEMETRY };
+      confirm_sends: journal.confirm_sends, attempts: journal.attempts, call_telemetry: calls, telemetry: journal.telemetry ?? UNKNOWN_TELEMETRY };
     writeFileSync(join(directory, `${stem}.jsonl`), raw ?? '');
     writeSnapshots(directory, journal.backend_run_id, join(directory, `${stem}.snapshots.jsonl`));
     atomicJson(join(directory, `${stem}.view.json`), view);
@@ -455,10 +484,45 @@ function profileManifest(profile: ModelProfile, config: ReturnType<typeof getRun
     timeouts: { ...profile.timeouts, backend_step_ms: backendMs, runner_step_ms: runnerMs } };
 }
 
+const digest = (text: string) => createHash('sha256').update(text).digest('hex');
+function experimentIdentity(selected: EvalCase[], overrides: Required<ExperimentOverrides>, card?: string) {
+  const git = (...args: string[]) => execFileSync('git', ['-C', REPO, ...args], { encoding: 'utf8' }).trim();
+  const clock = loadBusinessClock();
+  // A mixed-phase batch sends several different backend headers. Pin the distinct
+  // system messages in case-selection order, retaining the direct hash for one.
+  const prompts = [...new Set(selected.map(item => effectiveSystemPrompt(item.run, clock, overrides)))];
+  const path = card && relative(resolve(REPO, '..'), resolve(card));
+  return {
+    eval_commit: git('log', '-1', '--format=%H', '--', 'eval'), repo_commit: git('rev-parse', 'HEAD'),
+    prompt_version: overrides.promptVersion,
+    effective_prompt_sha256: digest(prompts.length === 1 ? prompts[0] : JSON.stringify(prompts)),
+    effective_tools_sha256: digest(JSON.stringify(buildToolSchemas(overrides))),
+    overrides: isDeepStrictEqual(overrides, DEFAULTS) ? null : overrides,
+    experiment_card: card && path ? { file: path.startsWith('..') || resolve(path) === path ? basename(card) : path.split(sep).join('/'),
+      sha256: sha256(card) } : null,
+  };
+}
+
+function verifyManifest(m: Manifest): void {
+  if (!m || !m.configuration || !m.sha256 || !m.configuration.cases_path || !Array.isArray(m.configuration.case_ids)) throw new Error('INVALID_MANIFEST');
+  if (!Object.hasOwn(m, 'manifest_version')) {
+    if (['repo_commit', 'eval_commit', 'effective_prompt_sha256', 'effective_tools_sha256', 'overrides', 'experiment_card'].some(k => Object.hasOwn(m, k)))
+      throw new Error('INVALID_MANIFEST');
+    return;
+  }
+  if (m.manifest_version !== 2 || ['batch_id', 'kind', 'started_at', 'ended_at', 'model', 'models', 'temperature', 'prompt_version',
+    'model_profile', 'demo_commit', 'matrix_version', 'cases_version', 'mock_version', 'mock_file', 'included_in_conclusions',
+    'eval_commit', 'repo_commit', 'effective_prompt_sha256', 'effective_tools_sha256', 'overrides', 'experiment_card']
+    .some(k => !Object.hasOwn(m, k)) || !m.model_profile || !Array.isArray(m.models)
+    || ['cases_file', 'runs', 'concurrency', 'runner_step_timeout_ms', 'backend_step_timeout_ms'].some(k => !Object.hasOwn(m.configuration, k))
+    || (m.experiment_card !== null && (!m.experiment_card?.file || !m.experiment_card.sha256))) throw new Error('INVALID_MANIFEST');
+}
+
 export async function runBatch(options: BatchOptions): Promise<BatchResult> {
   const profile = getModelProfile(options.modelProfile);
   const config = options.modelConfig ?? getRuntimeConfig(profile);
   const root = resolve(options.outputRoot ?? join(EVAL_DOCS, 'runs'));
+  let overrides = normalizeOverrides(options.overrides);
   let manifest: Manifest;
   let directory: string;
   let batchId: string;
@@ -469,6 +533,15 @@ export async function runBatch(options: BatchOptions): Promise<BatchResult> {
     batchId = options.resume;
     directory = join(root, batchId);
     manifest = readJson<Manifest>(join(directory, 'manifest.json'));
+    verifyManifest(manifest);
+    if (manifest.manifest_version === 2) {
+      let recorded;
+      try { recorded = normalizeOverrides(manifest.overrides ?? {}); }
+      catch { throw new Error('INVALID_MANIFEST'); }
+      if (!isDeepStrictEqual(manifest.overrides, isDeepStrictEqual(recorded, DEFAULTS) ? null : recorded)) throw new Error('INVALID_MANIFEST');
+      if (options.overrides && !isDeepStrictEqual(overrides, recorded)) throw new Error('RESUME_CONFIGURATION_MISMATCH');
+      overrides = recorded;
+    } else if (options.overrides || options.experimentCard) throw new Error('RESUME_CONFIGURATION_MISMATCH');
     if (manifest.batch_id !== batchId) throw new Error('INVALID_MANIFEST');
     casesPath = resolve(options.casesPath ?? manifest.configuration.cases_path);
     if (casesPath !== manifest.configuration.cases_path
@@ -481,6 +554,12 @@ export async function runBatch(options: BatchOptions): Promise<BatchResult> {
       throw new Error('RESUME_CONFIGURATION_MISMATCH');
     }
     baseline = inputs(casesPath);
+    if (manifest.manifest_version === 2) {
+      if (options.experimentCard && !existsSync(options.experimentCard)) throw new Error('RESUME_BASELINE_CHANGED');
+      const identity = experimentIdentity(selectCases(baseline.cases, manifest.configuration.case_ids), overrides, options.experimentCard);
+      if (Object.entries(identity).some(([key, value]) => !isDeepStrictEqual(manifest[key as keyof Manifest], value))
+        || manifest.cases_version !== baseline.cases.version || manifest.configuration.cases_file !== basename(casesPath)) throw new Error('RESUME_BASELINE_CHANGED');
+    }
   } else {
     if (!options.kind || !['pilot', 'round1', 'round2'].includes(options.kind)) throw new Error('INVALID_KIND');
     casesPath = resolve(options.casesPath ?? DEFAULT_CASES);
@@ -492,18 +571,27 @@ export async function runBatch(options: BatchOptions): Promise<BatchResult> {
     const backendTimeout = options.backendStepTimeoutMs ?? profile.timeouts.backend_step_ms;
     positiveInteger(runs, 'RUNS'); positiveInteger(concurrency, 'CONCURRENCY');
     positiveInteger(runnerTimeout, 'TIMEOUT'); positiveInteger(backendTimeout, 'BACKEND_TIMEOUT');
+    const identity = experimentIdentity(selected, overrides, options.experimentCard);
     ({ batchId, directory } = newBatchDirectory(root, options.kind));
     manifest = { batch_id: batchId, kind: options.kind, started_at: new Date().toISOString(), ended_at: null,
-      model: null, models: [], temperature: profile.params.temperature, prompt_version: PROMPT_VERSION, demo_commit: baseline.demoCommit,
+      model: null, models: [], temperature: profile.params.temperature, manifest_version: 2, ...identity, demo_commit: baseline.demoCommit,
       model_profile: profileManifest(profile, config, runnerTimeout, backendTimeout),
       matrix_version: baseline.matrixVersion, cases_version: baseline.cases.version, sha256: baseline.hashes,
       mock_version: baseline.mock.version, mock_file: baseline.mock.file,
       included_in_conclusions: options.kind !== 'pilot',
       configuration: { case_ids: selected.map(item => item.id), runs, concurrency, cases_path: casesPath, cases_file: basename(casesPath),
         runner_step_timeout_ms: runnerTimeout, backend_step_timeout_ms: backendTimeout } };
-    atomicJson(join(directory, 'manifest.json'), manifest);
   }
   const hashes = { ...baseline.hashes };
+  if (manifest.manifest_version === 2) {
+    const prompt = overrides.promptVersion + '.md';
+    hashes[prompt] = sha256(join(REPO, 'demo', 'prompts', prompt));
+    hashes['tool-schema.ts'] = sha256(join(REPO, 'demo', 'server', 'tool-schema.ts'));
+    if (!options.resume) {
+      manifest.sha256 = hashes;
+      atomicJson(join(directory, 'manifest.json'), manifest);
+    } else if (Object.keys(hashes).some(key => !Object.hasOwn(manifest.sha256, key))) throw new Error('INVALID_MANIFEST');
+  }
   assertMockIdentity(manifest, baseline.mock);
   if (manifest.configuration.cases_file === undefined && manifest.sha256['business-clock-v1.json'] === undefined) {
     delete hashes['business-clock-v1.json'];
@@ -547,12 +635,12 @@ export async function runBatch(options: BatchOptions): Promise<BatchResult> {
     saveManifest();
     const modelFor = (onTelemetry: (sample: ModelCallTelemetry) => void): Model => {
       const injected = options.model;
-      if (!injected) return createQwenModel({ profile, config, onTelemetry });
+      if (!injected) return createQwenModel({ profile, config, onTelemetry, tools: buildToolSchemas(overrides) });
       return async (messages, emit) => {
-        const start = Date.now();
+        const start = performance.now();
         let response;
         try { response = await injected(messages, emit); return response; }
-        finally { onTelemetry(callTelemetry(response, Math.max(0, Date.now() - start))); }
+        finally { onTelemetry(callTelemetry(response, Math.max(0, Math.round(performance.now() - start)), 0, response ? null : 'injected_model')); }
       };
     };
     const report = options.onResult ?? ((meta: RunMeta) => console.log(`${meta.case_id} r${meta.run_index} ${meta.terminated} ${Date.parse(meta.ended_at) - Date.parse(meta.started_at)}ms`));
@@ -562,7 +650,7 @@ export async function runBatch(options: BatchOptions): Promise<BatchResult> {
         if (!job) return;
         try {
           const meta = await runCase(directory, job.item, job.index, modelFor, manifest.configuration.backend_step_timeout_ms,
-            timeoutMs, observeModel, options.evidenceClock ?? { now: Date.now, wait: delay });
+            timeoutMs, observeModel, options.evidenceClock ?? { now: Date.now, wait: delay }, overrides, options.noSessionRetry);
           manifest.telemetry = sumTelemetry(manifest.telemetry!, meta.telemetry!);
           saveManifest();
           report(meta);

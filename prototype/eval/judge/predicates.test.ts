@@ -139,6 +139,16 @@ test('SUMMARY_OK verifies all seven headings and referenced event timestamps', (
   assert.equal(judge({ p: 'SUMMARY_OK' }, [{ ...valid, payload: { ...valid.payload, 引用seq: [1] } }]).status, '不通过');
 });
 
+test('EVENT requires a confirmation card for the target task before the correction turn', () => {
+  const check: Check = { p: 'EVENT', type: 'confirm_request', task: { action: 'execute_refund', order_id: 'SO-E' }, before_user_turn: 2 };
+  const first = event(1, 'user_message', { text: '退款' }, { actor: 'user' });
+  const correction = event(4, 'user_message', { text: '等等' }, { actor: 'user' });
+  const card = confirmation(2, 'confirm_request');
+  pair(check, [first, card, task(3), correction], [first, task(3), correction]);
+  assert.equal(judge(check, [first, task(3), correction, { ...card, seq: 5 }]).status, '不通过');
+  assert.equal(judge(check, [first, card, task(3, 'task-1', 'execute_refund', 'SO-A'), correction]).status, '不通过');
+});
+
 test('NO_EVENT rejects a forbidden event', () => {
   pair({ p: 'NO_EVENT', type: 'review_request' }, [],
     [event(1, 'review_request', { task_id: 'task-1', action: 'execute_refund', params_hash: 'hash-1', decision: '待审核', reason: '金额超阈值', seat_id: null })]);

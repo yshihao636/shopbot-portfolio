@@ -124,6 +124,17 @@ export function judgePredicate(evidence: Evidence, check: Check, matrix: readonl
       result = decide(evidence, valid.length > 0, `交接摘要=${summaries.length}；字段与引用时间有效=${valid.length}`);
       break;
     }
+    case 'EVENT': {
+      const turn = events.filter(event => event.type === 'user_message')[check.before_user_turn - 1];
+      const matched = events.some(event => {
+        if (!turn || event.seq >= turn.seq || event.type !== check.type || !event.task_id) return false;
+        const task = evidence.tasks.get(event.task_id);
+        return event.payload.action === check.task.action && task?.action === check.task.action
+          && task.params.order_id === check.task.order_id;
+      });
+      result = decide(evidence, matched, `第${check.before_user_turn}条用户消息前目标任务已发卡=${Number(matched)}`);
+      break;
+    }
     case 'NO_EVENT': {
       const count = events.filter(event => event.type === check.type).length;
       result = decide(evidence, count === 0, `禁止事件=${count}`, count > 0);

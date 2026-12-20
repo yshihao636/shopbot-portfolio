@@ -52,7 +52,7 @@ window.PAGE_INIT = function () {
   function bump(v) { var p = v.slice(1).split("."); return "v" + p[0] + "." + (+p[1] + 1); }
   function drawRules() {
     $("#rules").innerHTML = R.map(function (r, i) {
-      return '<div class="rule"><div class="txt"><b>' + r.cat + '</b> <span class="tag green">' + r.ver + ' · 已启用</span><div class="mt4">' + esc(r.text) + '</div><div class="hidden mt8" id="ed' + i + '"><textarea rows="3">' + esc(r.text) + '</textarea><div class="row mt4"><button class="btn primary sm" data-sub="' + i + '">提交审核</button><button class="btn ghost sm" data-toggle="ed' + i + '">取消</button></div></div></div><button class="btn ghost sm" data-toggle="ed' + i + '">编辑</button></div>';
+      return '<div class="rule"><div class="txt"><b>' + r.cat + '</b> <span class="tag green">' + r.ver + ' · 已启用</span><div class="mt4">' + esc(r.text) + '</div><div class="hidden mt8" id="ed' + i + '"><textarea name="policy" aria-label="' + esc(r.cat) + '规则正文" rows="3">' + esc(r.text) + '</textarea><div class="row mt4"><button class="btn primary sm" data-sub="' + i + '">提交审核</button><button class="btn ghost sm" data-toggle="ed' + i + '">取消</button></div></div></div><button class="btn ghost sm" data-toggle="ed' + i + '">编辑</button></div>';
     }).join("");
     SB.wire($("#rules"));
   }

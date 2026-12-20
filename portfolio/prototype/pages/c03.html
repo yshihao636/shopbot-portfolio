@@ -169,7 +169,7 @@ window.PAGE_INIT = function () {
   function renderTarget() {
     stream.innerHTML = ""; seq = 0; S = { tasks: [] };
     $("#modeNote").innerHTML = '<span class="tag">目标态交互 · 前端模拟</span> ' + SB.idn("sim", "模拟") +
-      '<div class="muted mt4">确认绑定已在后端修复，并在最新一轮离线评测中验证（数字见 A05 会话审计）。本页演示修复后的客户端交互：纯前端模拟，不连后端。</div>' +
+      '<div class="muted mt4">确认绑定已在后端修复，并在S7 历史离线评测中验证（数字见 A05 会话审计）。本页演示修复后的客户端交互：纯前端模拟，不连后端。</div>' +
       '<div class="mt8"><button class="btn ghost sm" id="reset2">重新开始</button></div>';
     $("#reset2").onclick = renderTarget;
     $("#panelIdn").innerHTML = SB.idn("sim", "模拟状态");

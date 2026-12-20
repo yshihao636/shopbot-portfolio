@@ -10,8 +10,8 @@ export function quotaLabel(quota: Quota | null): string {
   return '今天还可以体验 ' + quota.remaining_today + ' 轮';
 }
 
-export function shouldStartInReplay(quota: Quota | null): boolean {
-  return !!quota && (!quota.global_open || quota.remaining_today <= 0);
+export function shouldStartInReplay(quota: Quota | null, staticMode = false): boolean {
+  return staticMode || (!!quota && (!quota.global_open || quota.remaining_today <= 0));
 }
 
 const messages: Record<string, ErrorAction> = {
@@ -21,6 +21,7 @@ const messages: Record<string, ErrorAction> = {
   QUOTA_STORE_UNAVAILABLE: { message: '服务暂时无法记录体验次数，请稍后再试。', replay: false },
   HTTP_REQUEST_FAILED: { message: '后端不可用。请稍后刷新页面重试。', replay: false },
   INVALID_RESPONSE: { message: '后端未返回有效数据。请稍后刷新页面重试。', replay: false },
+  MODEL_REQUEST_REJECTED: { message: '模型服务拒绝了请求，系统已停止重试。请先核对事件记录，确认操作是否已执行。', replay: false },
   MODEL_CALL_FAILED: { message: '模型调用失败。请查看判断链路中的错误记录；不要假定操作未发生。', replay: false },
   MODEL_PROTOCOL_ERROR: { message: '模型响应格式异常。请先检查事件，再决定是否重置会话。', replay: false },
   MODEL_CONFIG_MISSING: { message: '后端缺少模型配置。请检查仓库外的模型配置文件。', replay: false },

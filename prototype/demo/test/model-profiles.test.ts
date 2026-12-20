@@ -31,6 +31,7 @@ test('invalid completions count as failed attempts even when the provider sends 
   });
   await assert.rejects(model([], () => {}), { message: 'MODEL_CALL_FAILED' });
   assert.equal(attempts.length, 3);
-  for (const sample of attempts) assert.deepEqual(sample, { failed_calls: 1, calls_missing_usage: 0, prompt_tokens: null,
+  for (const [retry_seq, sample] of attempts.entries()) assert.deepEqual(sample, { retry_seq, ok: false, error_class: 'invalid_response',
+    ttft_ms: null, first_text_ms: null, first_tool_ms: null, failed_calls: 1, calls_missing_usage: 0, prompt_tokens: null,
     completion_tokens: null, reasoning_tokens: null, response_model: null, latency_ms: sample.latency_ms });
 });

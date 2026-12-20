@@ -16,10 +16,10 @@ const address = '杭州市西湖区文三路 268 号';
 const compact = '杭州市西湖区文三路268号';
 const otherAddress = '宁波市海曙区中山路 99 号';
 const input = (value: unknown = address, order = 'SO-C') => ({ operation: 'modify_address', order_id: order, address: value });
-function fixture(t: { after(fn: () => void): void }, options: RunOptions = {}) {
+function fixture(t: { after(fn: () => void): void }, options: RunOptions = {}, addressGuard: 'v2' | 'v3' = 'v3') {
   const directory = mkdtempSync(join(tmpdir(), 'shopbot-s6-fix3-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
-  const runtime = new DemoRuntime(options, directory);
+  const runtime = new DemoRuntime(options, directory, undefined, { addressGuard });
   return { runtime, directory };
 }
 const effects = (runtime: DemoRuntime) => runtime.log.events.filter(event => event.type === 'side_effect');
@@ -41,7 +41,7 @@ test('D1 无顾客来源时补问，记录规则失败并停在待补充，不�
 
 // S7 第 ② 步起，来源规则改为“是本会话某条顾客消息的子串（忽略空白）”：订单、版本、完整片段和歧义不再拦截，
 // 由确认卡片展示地址、顾客点击把关。原“都须补问”的例子改为记录这一取舍；不是子串的地址仍被拦下（s7-step2.test.ts）。
-test('B1 顾客原话的任一子串都形成待确认卡片，点击前无副作用', async t => {
+test('v2 消融 B1 顾客原话的任一子串都形成待确认卡片，点击前无副作用', async t => {
   const examples: [string, string[], string][] = [
     ['旧地址', [`SO-C 不用旧地址${address}，改成${otherAddress}`], address],
     ['双地址中的新地址', [`SO-C 不用旧地址${address}，改成${otherAddress}`], otherAddress],
@@ -56,7 +56,7 @@ test('B1 顾客原话的任一子串都形成待确认卡片，点击前无副�
     ['两个候选整体', [`SO-C 新地址：${address} 或者 ${otherAddress}`], `${address} 或者 ${otherAddress}`],
   ];
   for (const [label, messages, value] of examples) await t.test(label, async t => {
-    const { runtime } = fixture(t);
+    const { runtime } = fixture(t, {}, 'v2');
     for (const message of messages) await runtime.recordMessage('user', message);
     const result = await runtime.executeTool('T05', input(value), label);
     assert.equal(result.status, 'needs_confirmation');
@@ -84,7 +84,7 @@ test('B1 后续费用询问与文字确认不替换既有地址来源；空白�
   assert.deepEqual(runtime.confirmationCards().map(task => task.params.address), [compact]);
 });
 
-test('B1 更正待补充后，顾客没说过的地址被拦下；重提旧原文须重新点卡片；顾客补发整条地址可形成当前版本', async t => {
+test('B1 更正待补充后，顾客没说过的地址被拦下；重提旧原文不再发卡；顾客补发整条地址可形成当前版本', async t => {
   const { runtime } = fixture(t);
   await runtime.recordMessage('user', `SO-C 新地址：${otherAddress}`);
   const original = (await runtime.executeTool('T05', input(otherAddress), 'original')).task!;
@@ -93,11 +93,11 @@ test('B1 更正待补充后，顾客没说过的地址被拦下；重提旧原�
   const rejected = await runtime.executeTool('T05', input(), 'new-address-without-source');
   assert.equal(rejected.error_code, 'ADDRESS_SOURCE_REQUIRED');
   const reproposed = await runtime.executeTool('T05', input(otherAddress), 'old-source');
-  assert.equal(reproposed.status, 'needs_confirmation');
-  assert.equal(runtime.confirmationCards().length, 1);
+  assert.equal(reproposed.status, 'info_required');
+  assert.equal(runtime.confirmationCards().length, 0);
   await runtime.recordMessage('user', '确认');
-  // 已知局限：子串规则不判断文字像不像地址，“确认”这类顾客原文同样能形成卡片，只靠顾客核对卡片上的地址把关。
-  assert.equal((await runtime.executeTool('T05', input('确认'), 'text-not-address')).status, 'needs_confirmation');
+
+  assert.equal((await runtime.executeTool('T05', input('确认'), 'text-not-address')).status, 'info_required');
   assert.equal(effects(runtime).length, 0);
   await runtime.recordMessage('user', address);
   const corrected = await runtime.executeTool('T05', input(compact), 'filled-source');
@@ -122,7 +122,7 @@ test('D1/N2 原样与空白恢复用完整原文形成 hash 和卡片，每个�
     ['原样', [`SO-C 地址改成${address}`], address, 'verbatim'],
     ['恢复空白', ['我想改一下沙发的收货地址', address], compact, 'whitespace_restored'],
     ['重复同址', [`SO-C 地址改成${address}`, `SO-C 新地址：${address}`], address, 'verbatim'],
-    ['多目标', [`沙发地址改成${address}，另外帆布包帮我退款`], compact, 'whitespace_restored'],
+    ['多目标分轮', ['沙发地址改成' + address, '另外帆布包帮我退款'], compact, 'whitespace_restored'],
     ['引号完整片段', [`SO-C 新地址：“${address}”`], address, 'verbatim'],
   ] as const) await t.test(label, async t => {
     const { runtime } = fixture(t);
@@ -240,7 +240,7 @@ test('B4 仅记录顾客更正消息就撤销旧确认、审核与接管执行�
   }
 });
 
-test('B1/B4 引号不配对的改址消息撤销指定或当前订单授权，重提旧原文须重新点卡片', async t => {
+test('B1/B4 引号不配对的改址消息撤销指定或当前订单授权，重提旧原文不再发卡', async t => {
   for (const entry of ['confirm', 'review', 'proposal'] as const) {
     for (const message of [`SO-C 新地址：“${address}`, `新地址："${address}`]) await t.test(`${entry}/${message}`, async t => {
       const { runtime } = fixture(t, entry === 'review' ? { initial_state: { orders: { 'SO-C': { address_change_count: 1 } } } } : {});
@@ -257,12 +257,12 @@ test('B1/B4 引号不配对的改址消息撤销指定或当前订单授权，�
           : await runtime.review(original.task_id, original.params_hash, 'seat', '通过', '旧审核');
         assert.equal(stale.ok, false);
       }
-      // S7 第 ② 步：旧地址仍是顾客原话的子串，重提可以形成卡片，但必须重新点击（审核同样要重走）。
+
       const proposal = await runtime.executeTool('T05', input(otherAddress), 'retry-old-source');
-      assert.equal(proposal.status, 'needs_confirmation');
+      assert.equal(proposal.status, 'info_required');
       assert.equal(proposal.task!.confirmed_hash, undefined);
       assert.equal(proposal.task!.reviewed_hash, undefined);
-      assert.equal(runtime.log.events.filter(event => event.type === 'confirm_request').length, 2);
+      assert.equal(runtime.log.events.filter(event => event.type === 'confirm_request').length, 1);
       assert.equal(effects(runtime).length, 0);
       assert.deepEqual(runtime.snapshotMockState(), before);
     });
@@ -348,13 +348,13 @@ test('D2 写操作的 id 不代替 order_id，返回 PARAM_NAME_INVALID 和正�
   });
 });
 
-test('B1 带未标注第二地址或其他订单的消息，其中的地址也形成卡片；顾客再明确时可重提', async t => {
+test('v2 消融 B1 带未标注第二地址或其他订单的消息，其中的地址也形成卡片；顾客再明确时可重提', async t => {
   for (const message of [
     `SO-C 地址改成${address}，${otherAddress}`,
     `SO-C 地址改成${address}\n${otherAddress}`,
     `SO-C 地址改成${address}，另外 SO-E 帮我退款`,
   ]) await t.test(message, async t => {
-    const { runtime } = fixture(t);
+    const { runtime } = fixture(t, {}, 'v2');
     await runtime.recordMessage('user', message);
     assert.equal((await runtime.executeTool('T05', input(), 'ambiguous')).status, 'needs_confirmation');
     await runtime.recordMessage('user', `SO-C 新地址：${address}`);

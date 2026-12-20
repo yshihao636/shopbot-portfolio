@@ -67,6 +67,20 @@ class CaseFeasibilityTest(unittest.TestCase):
             encoding="utf-8",
         )
 
+    def test_confirm_request_requires_a_target_and_reachable_correction_turn(self):
+        case = self.case(case_id="F44")
+        case["script"] = [{"user": ADDRESS}, {"user": "地址要更正"}]
+        check = {"p": "EVENT", "type": "confirm_request", "before_user_turn": 2,
+                 "task": {"action": "modify_unshipped_address", "order_id": "SO-C"}}
+        case["checks"] = [check]
+        valid = self.run_tool([case])
+        self.assertEqual(valid.returncode, 0, valid.stderr)
+        for patch in ({"before_user_turn": 3}, {"task": {}}, {"type": "user_confirm"}):
+            with self.subTest(patch=patch):
+                invalid = self.run_tool([{**case, "checks": [{**check, **patch}]}])
+                self.assertEqual(invalid.returncode, 1, invalid.stderr)
+                self.assertIn("INFEASIBLE F44 EVENT", invalid.stdout)
+
     def test_missing_literal_is_infeasible(self):
         completed = self.run_tool([self.case()])
         self.assertEqual(completed.returncode, 1, completed.stderr)

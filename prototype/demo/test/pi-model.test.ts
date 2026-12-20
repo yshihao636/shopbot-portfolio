@@ -30,10 +30,9 @@ test('step timeout aborts the in-flight provider request before any tool can exe
   assert.equal(run.view().events.filter(event => event.type === 'tool_request').length, 0);
 });
 
-test('streamed calls keep raw arguments and usage; only the transport and the S7 step-2 T14/T15 purposes differ from 9b6acaba', async () => {
+test('streamed calls keep raw arguments and usage; only the transport and tool descriptions differ from 9b6acaba', async () => {
   const previous = JSON.parse(readFileSync(new URL('./fixtures/pi-request.json', import.meta.url), 'utf8'));
-  // S7 step 2 adds purpose text to T14/T15 (s7-step2.test.ts checks the rest of each tool is unchanged).
-  const purposeTools = ['T14', 'T15'];
+  const purposeTools = Array.from({ length: 18 }, (_, i) => 'T' + String(i + 1).padStart(2, '0'));
   const tools = previous.tools.map((tool: NativeTool) => purposeTools.includes(tool.function.name)
     ? { ...tool, function: { ...tool.function, description: TOOL_SCHEMAS.find(item => item.function.name === tool.function.name)!.function.description } }
     : tool);
@@ -71,6 +70,8 @@ test('streamed calls keep raw arguments and usage; only the transport and the S7
   assert.deepEqual(errors, ['http_503']);
   assert.equal(samples.length, 2);
   assert.equal(samples[0].failed_calls, 1);
-  assert.deepEqual(samples[1], { failed_calls: 0, calls_missing_usage: 0, prompt_tokens: 27, completion_tokens: 12,
+  assert.ok(samples[1].ttft_ms !== null && samples[1].ttft_ms >= 0 && samples[1].ttft_ms <= samples[1].latency_ms);
+  assert.deepEqual(samples[1], { retry_seq: 1, ok: true, error_class: null, ttft_ms: samples[1].ttft_ms,
+    first_tool_ms: samples[1].ttft_ms, first_text_ms: null, failed_calls: 0, calls_missing_usage: 0, prompt_tokens: 27, completion_tokens: 12,
     reasoning_tokens: 0, latency_ms: samples[1].latency_ms, response_model: 'reported' });
 });

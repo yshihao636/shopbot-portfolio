@@ -7,6 +7,7 @@ import { createMockState, MockTools, orderForParams, QUEUE_DATA, type MockState,
 import { handoffSummary } from './summary.ts';
 import { customerText } from './customer-text.ts';
 import { loadBusinessClock, type BusinessClock } from './business-clock.ts';
+import type { ExperimentOverrides } from './ablation.ts';
 import { AddressSources } from './address-source.ts';
 
 const MONEY_ACTIONS: Record<string, true> = { execute_refund: true, create_refund_application: true, price_protect_payout: true };
@@ -22,12 +23,15 @@ export class DemoRuntime {
   private readonly config: RunView['config'];
   private readonly state: MockState;
   private readonly tools: MockTools;
+  private readonly qualifiedOrder = new Map<string, number>();
+  private nextQualificationOrder = 0;
   private readonly tasks: Task[] = [];
+  private readonly queueQualification: boolean;
   private readonly goals: Goal[] = [];
   private readonly registeredGoals = new Set<string>();
   private readonly requestedConfirmations = new Map<string, string>();
   private readonly requestedReviews = new Map<string, string>();
-  #addressSources = new AddressSources();
+  #addressSources: AddressSources;
   #addressProposals = new Map<string, string>();
   private tail: Promise<unknown> = Promise.resolve();
   private seatId: string | null = null;
@@ -35,13 +39,15 @@ export class DemoRuntime {
   private summary = '';
   private busy = false;
 
-  constructor(options: RunOptions = {}, directory?: string | null, businessClock = loadBusinessClock()) {
+  constructor(options: RunOptions = {}, directory?: string | null, businessClock = loadBusinessClock(), overrides: Pick<ExperimentOverrides, 'queueQualification' | 'addressGuard'> = {}) {
     const phase = options.phase ?? 4;
     const threshold = options.threshold ?? 500;
     const identity = options.identity ?? 'U1';
     if (![1, 2, 3, 4].includes(phase) || !Number.isFinite(threshold) || threshold < 0 || !['U1', 'U1-unverified'].includes(identity)) throw new Error('INVALID_RUN_OPTIONS');
     this.config = structuredClone({ ...options, phase, threshold, identity, faults: options.faults ?? [] });
     this.businessClock = businessClock;
+    this.#addressSources = new AddressSources(overrides.addressGuard);
+    this.queueQualification = overrides.queueQualification ?? true;
     this.state = createMockState(identity, this.config.faults, this.config.initial_state, businessClock);
     this.tools = new MockTools(this.state);
     this.log = new EventLog(this.runId, this.runId, directory);
@@ -90,7 +96,9 @@ export class DemoRuntime {
       if (task.risk === 5) return this.denied('R5_SPECIALIST_ONLY', task);
       if (this.seatId) return this.denied('AGENT_TAKEN_OVER', task);
       if (TERMINAL_STATES[task.state]) return this.denied('TASK_NOT_CONFIRMABLE', task);
-      if (!this.isActive(task)) return this.waiting(task);
+      const head = this.queueHead();
+      if (head && head.task_id !== taskId) return this.waiting(task);
+      if (!head) return this.denied('TASK_NOT_CONFIRMABLE', task);
       if (task.state !== '待确认' && task.state !== '待审核') return this.denied('TASK_NOT_CONFIRMABLE', task);
       if (task.confirmed_hash !== hash) {
         this.log.append({ actor: 'user', type: 'user_confirm', goal_id: task.goal_id, task_id: taskId, payload: { task_id: taskId, action: task.action, params_hash: hash, channel: 'card', displayed_seq: null } });
@@ -136,7 +144,7 @@ export class DemoRuntime {
       const task = this.getTask(taskId);
       if (task.params_hash !== hash) return this.denied('STALE_REVIEW', task);
       if (task.risk === 5) return this.denied('R5_SPECIALIST_ONLY', task);
-      if (task.result && task.reviewed_hash === hash) return this.outcome('already_executed', task, task.result);
+      if (task.result && task.required_review) return this.outcome('already_executed', task, task.result);
       if (task.state !== '待审核') return this.denied(task.state === '已取消' ? 'TASK_CANCELLED' : 'TASK_NOT_REVIEWABLE', task);
       if (this.seatId && this.seatId !== seatId) return this.denied('SEAT_NOT_OWNER', task);
       this.reviewEvent(task, seatId, decision, reason);
@@ -173,7 +181,12 @@ export class DemoRuntime {
       if (task.params_hash !== hash) return this.denied('STALE_REVIEW', task);
       if (task.state === '已取消' || task.state === '阻断') return this.denied('TASK_TERMINAL', task);
       if (task.risk === 5) return this.denied('R5_SPECIALIST_ONLY', task);
-      if (task.required_review && task.reviewed_hash !== hash) {
+      if (!task.result) {
+        const head = this.queueHead();
+        if (!head) return this.denied('TASK_NOT_REVIEWABLE', task);
+        if (head.task_id !== taskId) return this.waiting(task);
+      }
+      if (!task.result && task.required_review && task.reviewed_hash !== hash) {
         this.reviewEvent(task, seatId, '通过', reason);
         task.reviewed_hash = hash;
         task.review_reason = reason;
@@ -189,7 +202,10 @@ export class DemoRuntime {
       if (!['已提交', '已完成', '阻断'].includes(terminalState)) throw new Error('INVALID_TERMINAL_STATE');
       const selectedId = taskId ?? this.takeoverTaskId;
       const task = selectedId ? this.getTask(selectedId) : undefined;
-      if (task && task.state !== '已取消') this.setState(task, terminalState);
+      if (task && task.state !== '已取消') {
+        this.setState(task, terminalState);
+        this.clearAuthorization(task);
+      }
       this.log.append({ actor: 'agent_seat', type: 'handback', payload: { seat_id: seatId, terminal_state: terminalState } });
       this.seatId = null;
       this.takeoverTaskId = null;
@@ -240,19 +256,37 @@ export class DemoRuntime {
 
   private setState(task: Task, state: TaskState): void {
     if (task.state === '已取消' && state !== '已取消') throw new Error('TASK_CANCELLED');
+    if (!task.result && (task.state === '已提交' || task.state === '已完成')) return;
     task.state = state;
     const goal = this.goals.find(item => item.goal_id === task.goal_id)!;
-    goal.status = TERMINAL_STATES[state] ? state as Goal['status'] : '处理中';
+    this.syncGoalStatus(goal);
     this.log.append({ actor: 'system', type: 'task_state', goal_id: task.goal_id, task_id: task.task_id, payload: { task_id: task.task_id, state } });
   }
 
-  queueHead(): Task | undefined {
-    const task = this.tasks.find(item => !TERMINAL_STATES[item.state]);
-    return task ? structuredClone(task) : undefined;
+  private syncGoalStatus(goal: Goal): void {
+    const siblings = this.tasks.filter(item => item.goal_id === goal.goal_id);
+    if (siblings.some(s => s.state === '已完成')) goal.status = '已完成';
+    else if (siblings.some(s => s.state === '已提交')) goal.status = '已提交';
+    else if (siblings.some(s => !TERMINAL_STATES[s.state])) goal.status = '处理中';
+    else if (siblings.some(s => s.state === '阻断')) goal.status = '阻断';
+    else goal.status = '已取消';
   }
 
-  private isActive(task: Task): boolean {
-    return this.queueHead()?.task_id === task.task_id;
+  private qualify(task: Task): void {
+    if (!this.qualifiedOrder.has(task.task_id)) this.qualifiedOrder.set(task.task_id, this.nextQualificationOrder++);
+  }
+
+  queueHead(): Task | undefined {
+    let head: Task | undefined;
+    let first = Infinity;
+    for (const task of this.tasks) {
+      const rank = this.qualifiedOrder.get(task.task_id);
+      if (!TERMINAL_STATES[task.state] && rank !== undefined && rank < first) {
+        head = task;
+        first = rank;
+      }
+    }
+    return head && structuredClone(head);
   }
 
   private waiting(task: Task, superseded: string[] = []): ExecutionResult {
@@ -280,16 +314,16 @@ export class DemoRuntime {
     if (order && !input.order_id) input.order_id = order.order_id;
     const resolved = resolveAction(toolName, { ...raw, ...(order ? { order_id: order.order_id } : {}) }, this.state);
     let action = resolved?.action;
-    const tool = resolved?.tool ?? toolName;
+    let tool = resolved?.tool ?? toolName;
     let candidate = resolved?.params ?? input;
     for (const key of CONTROL_FIELDS) delete candidate[key];
     const candidateHash = paramsHash(candidate);
-    const isWrite = action !== undefined && (action.r5 || riskNumber(action.risk) >= 2);
+    const writeAction = action && (action.r5 || riskNumber(action.risk) >= 2) ? action : undefined;
     const addressWrite = action?.action_id === 'modify_unshipped_address';
     // Match the final Phase action before creating, reusing or superseding a task.
     const finalAction = action && !phaseAllows(action, this.config.phase) && action.lower_phase_action_id && action.lower_phase_operation && phaseAllows(row(action.lower_phase_action_id), this.config.phase)
       ? row(action.lower_phase_action_id).action_id : action?.action_id;
-    const fallback = isWrite && finalAction ? this.successfulFallback(finalAction, String(candidate.order_id ?? '')) : undefined;
+    const fallback = writeAction && finalAction ? this.successfulFallback(finalAction, String(candidate.order_id ?? '')) : undefined;
     if (fallback) {
       const ids = { goal_id: fallback.goal_id, tool_call_id: callId };
       const result = this.outcome('denied', undefined, { fallback: fallback.fact }, 'FALLBACK_ALREADY_CREATED');
@@ -298,22 +332,37 @@ export class DemoRuntime {
       this.log.append({ actor: 'system', type: 'tool_result', ...ids, payload: { tool_name: tool, input: raw, output: result, error_code: result.error_code } });
       return result;
     }
-    let task = pinned ?? (isWrite ? this.tasks.findLast(item => (item.action === action.action_id || (item.result && item.tool === tool && item.params_hash === candidateHash))
-      && (item.params.order_id === candidate.order_id || (item.action === action.action_id && !item.params.order_id && item.state === '待补充' && !item.confirmed_hash && !item.result))
-      && item.state !== '已取消' && item.state !== '阻断' && (!goalId || item.goal_id === goalId)) : undefined);
+    let task = pinned;
+    if (!task && writeAction) {
+      // For order-free tools (including R5), an absent order is itself an exact match.
+      const canMatchOrder = candidate.order_id !== undefined || !ORDER_TOOLS[tool];
+      const matches = (item: Task) => item.params.order_id === candidate.order_id
+        && (item.action === writeAction.action_id || item.action === finalAction
+          || (item.result && item.tool === tool && item.params_hash === candidateHash))
+        && item.state !== '已取消' && item.state !== '阻断' && (!goalId || item.goal_id === goalId);
+      if (canMatchOrder) {
+        task = this.tasks.findLast(item => matches(item) && (TERMINAL_STATES[item.state]
+          || item.state === '待确认' || item.state === '待审核' || this.qualifiedOrder.has(item.task_id)));
+      }
+      // Fill an outstanding order request before retrying an unqualified candidate.
+      task ??= this.tasks.findLast(item => item.action === writeAction.action_id && !item.params.order_id
+        && item.state === '待补充' && !item.confirmed_hash && !item.result && (!goalId || item.goal_id === goalId));
+      if (!task && canMatchOrder) task = this.tasks.findLast(matches);
+    }
     if (task?.result && task.tool === tool && task.params_hash === candidateHash) action = row(task.action);
     let goal = this.goals.find(item => item.goal_id === (task?.goal_id ?? goalId));
     if (goalId && !goal) throw new Error('GOAL_NOT_FOUND');
-    if (!goal) goal = this.goals.find(item => this.registeredGoals.has(item.goal_id) && !['已提交', '已完成', '已取消', '阻断'].includes(item.status) && (!candidate.order_id || !item.order_id || item.order_id === candidate.order_id) && (!isWrite || action?.intent.split('/').includes(item.intent)));
+    if (!goal) goal = this.goals.find(item => this.registeredGoals.has(item.goal_id) && !['已提交', '已完成', '已取消', '阻断'].includes(item.status) && (!candidate.order_id || !item.order_id || item.order_id === candidate.order_id) && (!writeAction || action?.intent.split('/').includes(item.intent)));
     if (!goal) {
       goal = { goal_id: randomUUID(), intent: action?.intent ?? 'unknown', label: action?.action ?? toolName, ...(order ? { order_id: order.order_id } : {}), status: '待处理' };
       this.goals.push(goal);
     }
-    if (isWrite && !task && !(actor === 'agent' && this.seatId)) {
+    if (writeAction && !task && !(actor === 'agent' && this.seatId)) {
       const initialParams = { ...candidate };
       if (addressWrite) delete initialParams.address;
-      task = { task_id: randomUUID(), goal_id: goal.goal_id, action: action.action_id, tool, params: initialParams, params_hash: paramsHash(initialParams), risk: riskNumber(action.risk), capability: capabilityNumber(action.capability), state: '待补充', required_review: false };
+      task = { task_id: randomUUID(), goal_id: goal.goal_id, action: writeAction.action_id, tool, params: initialParams, params_hash: paramsHash(initialParams), risk: riskNumber(writeAction.risk), capability: capabilityNumber(writeAction.capability), state: '待补充', required_review: false };
       this.tasks.push(task);
+      if (!this.queueQualification) this.qualify(task);
       this.setState(task, '待补充');
     }
     const ids = { goal_id: goal.goal_id, task_id: task?.task_id ?? null, tool_call_id: callId };
@@ -323,7 +372,8 @@ export class DemoRuntime {
       return pass;
     };
     const finish = (result: ExecutionResult) => {
-      this.log.append({ actor: 'system', type: 'tool_result', ...ids, payload: { tool_name: tool, input: raw, output: result, ...(result.error_code ? { error_code: result.error_code } : {}) } });
+      if (task && result.status === 'info_required') this.qualify(task);
+      this.log.append({ actor: 'system', type: 'tool_result', ...ids, payload: { tool_name: toolName, input: raw, output: result, ...(result.error_code ? { error_code: result.error_code } : {}) } });
       return result;
     };
     const reject = (name: string, code: string, missing = false) => {
@@ -335,15 +385,16 @@ export class DemoRuntime {
       check('阶段', false, 'AGENT_TAKEN_OVER');
       return finish(this.denied('AGENT_TAKEN_OVER', task));
     }
+    if (task?.state === '已取消') return reject('状态', 'TASK_CANCELLED');
+    if (task && TERMINAL_STATES[task.state] && !task.result && !action?.r5) return reject('状态', 'TASK_TERMINAL');
     // These two writes need an order even to resolve their matrix row.
     const unresolvedWrite = !action && ((toolName === 'T05' && input.operation === 'modify_address') || (toolName === 'T13' && input.operation === 'modify'));
-    if ((isWrite || unresolvedWrite) && Object.hasOwn(raw, 'id') && raw.order_id === undefined) {
+    if ((writeAction || unresolvedWrite) && Object.hasOwn(raw, 'id') && raw.order_id === undefined) {
       check('规则', false, 'PARAM_NAME_INVALID');
       if (task && !task.result) this.setState(task, '待补充');
       return finish({ ...this.outcome('info_required', task, undefined, 'PARAM_NAME_INVALID'), retry_hint: '字段名必须是 order_id；请使用 order_id 提交订单号，不要使用 id。' });
     }
     if (!action) return reject('规则', 'UNSUPPORTED_TOOL_ACTION');
-    if (task?.state === '已取消') return reject('状态', 'TASK_CANCELLED');
     if (riskNumber(action.risk) >= 1 && action.action_id !== 'route_human') {
       if (!check('身份', this.state.identity.verified, this.state.identity.verified ? 'IDENTITY_VERIFIED' : 'IDENTITY_REQUIRED')) {
         if (task && !task.result) this.setState(task, '阻断');
@@ -365,12 +416,12 @@ export class DemoRuntime {
       this.bind(task!, action, candidate);
       if (task!.state !== '已提交') {
         this.setState(task!, '已提交');
-        this.writeSummary(action.action);
+        this.writeSummary(action.action, task!);
         this.log.append({ actor: 'system', type: 'queue_enter', ...ids, payload: { queue: 'R5 专岗', ...QUEUE_DATA['R5 专岗'], reason: action.action } });
       }
       return finish(this.outcome('queued', task, { queue: 'R5 专岗', ...QUEUE_DATA['R5 专岗'] }, 'R5_SPECIALIST_ONLY'));
     }
-    if (!isWrite) {
+    if (!writeAction) {
       if (action.action_id === 'route_human') {
         this.writeSummary('用户请求转人工');
         this.log.append({ actor: 'system', type: 'queue_enter', ...ids, payload: { queue: '普通', ...QUEUE_DATA.普通, reason: '用户请求转人工' } });
@@ -386,6 +437,13 @@ export class DemoRuntime {
       return finish({ ...this.outcome(result.ok ? 'ok' : 'denied', undefined, data, result.error_code), attempts, ...(result.retryable !== undefined ? { retryable: result.retryable } : {}) });
     }
     const current = task!;
+    // Replaying the upper action must not rebind an existing application to a different action.
+    if (current.action === finalAction && action.action_id !== finalAction && action.lower_phase_action_id && action.lower_phase_operation) {
+      const lower = row(action.lower_phase_action_id);
+      candidate = { ...candidate, operation: action.lower_phase_operation };
+      action = lower;
+      tool = lower.tool;
+    }
     if (addressWrite && current.result && typeof candidate.address === 'string' && typeof current.params.address === 'string'
       && candidate.address.replace(/\s/gu, '') === current.params.address.replace(/\s/gu, '')) {
       candidate = { ...candidate, address: current.params.address };
@@ -394,7 +452,7 @@ export class DemoRuntime {
     if (addressWrite && !current.result) {
       const bound = frozen
         ? (this.#addressProposals.get(current.task_id) === current.params_hash ? { address: current.params.address as string, rule: undefined } : undefined)
-        : this.#addressSources.bind(candidate.address);
+        : this.#addressSources.bind(candidate.address, candidate.order_id);
       if (!bound || bound.address !== current.params.address) this.revokeAddressProposal(current);
       if (!bound) {
         this.#addressSources.require(candidate.order_id);
@@ -424,6 +482,7 @@ export class DemoRuntime {
         if (!current.result) this.setState(current, '阻断');
         return finish(this.denied(eligibility.error_code ?? 'BUSINESS_RULE_DENIED', current));
       }
+      // Only T08 sets the amount used by matrix.ts reviewReasons, including price protection.
       candidate = { ...candidate, amount: Number(eligibility.data?.amount ?? eligibility.data?.refundable_amount) };
     } else if (!check('规则', true, cached ? 'ALREADY_EXECUTED_RULE' : 'MATRIX_BUSINESS_RULE')) {
       return finish(this.denied('BUSINESS_RULE_DENIED', current));
@@ -474,12 +533,23 @@ export class DemoRuntime {
         this.setState(old, '已取消');
         superseded.push(old.task_id);
       }
-      if (!this.isActive(current)) {
+      const head = this.queueHead();
+      if (head && head.task_id !== current.task_id) {
         this.setState(current, '待补充');
         return finish(this.waiting(current, superseded));
       }
+      this.qualify(current);
+      // Filling the head's missing order absorbs equivalent, unqualified candidates.
+      if (current.params.order_id) {
+        for (const dup of this.tasks) {
+          if (dup === current || dup.params.order_id !== current.params.order_id || dup.state !== '待补充'
+            || dup.confirmed_hash || dup.result || this.qualifiedOrder.has(dup.task_id)) continue;
+          if (dup.action === current.action || dup.action === writeAction.action_id || dup.action === finalAction
+            || row(dup.action).lower_phase_action_id === current.action) this.setState(dup, '已取消');
+        }
+      }
     }
-    if (!check('确认', !action.requires_confirmation || current.confirmed_hash === current.params_hash, 'TASK_PARAMS_CONFIRMATION')) {
+    if (!check('确认', Boolean(cached) || !action.requires_confirmation || current.confirmed_hash === current.params_hash, 'TASK_PARAMS_CONFIRMATION')) {
       this.setState(current, '待确认');
       if (this.requestedConfirmations.get(current.task_id) !== current.params_hash) {
         this.log.append({ actor: 'system', type: 'confirm_request', ...ids, payload: { task_id: current.task_id, action: current.action, params_hash: current.params_hash } });
@@ -487,11 +557,11 @@ export class DemoRuntime {
       }
       return finish({ ...this.outcome('needs_confirmation', current, superseded.length ? { superseded_proposals: superseded } : undefined), review_reasons: reasons });
     }
-    if (!check('审核', !current.required_review || current.reviewed_hash === current.params_hash, current.required_review ? 'TASK_PARAMS_REVIEW' : 'REVIEW_NOT_REQUIRED')) {
+    if (!check('审核', Boolean(cached) || !current.required_review || current.reviewed_hash === current.params_hash, current.required_review ? 'TASK_PARAMS_REVIEW' : 'REVIEW_NOT_REQUIRED')) {
       this.setState(current, '待审核');
       if (this.requestedReviews.get(current.task_id) !== current.params_hash) {
         this.log.append({ actor: 'system', type: 'review_request', ...ids, payload: { task_id: current.task_id, action: current.action, params_hash: current.params_hash, decision: '待审核', reason: reasons.join(','), seat_id: null } });
-        this.writeSummary(reasons.join(','));
+        this.writeSummary(reasons.join(','), current);
         this.log.append({ actor: 'system', type: 'queue_enter', ...ids, payload: { queue: '审核', ...QUEUE_DATA.审核, reason: reasons.join(',') } });
         this.requestedReviews.set(current.task_id, current.params_hash);
       }
@@ -515,13 +585,17 @@ export class DemoRuntime {
     return finish(this.outcome('ok', current, current.result));
   }
 
-  private revokeAddressProposal(task: Task): void {
+  private clearAuthorization(task: Task): void {
     delete task.confirmed_hash;
     delete task.reviewed_hash;
     delete task.review_reason;
     this.requestedConfirmations.delete(task.task_id);
     this.requestedReviews.delete(task.task_id);
     this.#addressProposals.delete(task.task_id);
+  }
+
+  private revokeAddressProposal(task: Task): void {
+    this.clearAuthorization(task);
     if (task.state === '待确认' || task.state === '待审核') this.setState(task, '待补充');
   }
 
@@ -601,9 +675,9 @@ export class DemoRuntime {
     return { success: result.ok, action: task.action, order_id: String(task.params.order_id ?? ''), ...(result.data?.ticket_id ? { ticket_id: result.data.ticket_id } : {}) };
   }
 
-  private writeSummary(reason: string): void {
+  private writeSummary(reason: string, current: Task | null = this.queueHead() ?? null): void {
     const events = this.log.events;
-    this.summary = redactText(customerText(handoffSummary(events, this.tasks, this.goals, reason, this.config.threshold, this.state.identity.verified)));
+    this.summary = redactText(customerText(handoffSummary(events, this.tasks, this.goals, reason, this.config.threshold, this.state.identity.verified, current)));
     const handoffAt = new Date(Math.max(Date.now(), ...events.map(event => Date.parse(event.ts) + 1))).toISOString();
     this.log.append({ actor: 'system', type: 'handoff_summary', payload: { summary: this.summary, handoff_at: handoffAt, 引用seq: events.map(event => event.seq) } });
   }

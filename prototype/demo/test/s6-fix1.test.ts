@@ -387,7 +387,7 @@ test('C3/C4 重试最终失败提示使用实际次数，多个 tool 结果保�
   assert.equal(received.filter(message => message.tool_call_id === toolCalls[0].id).length, 1);
   assert.equal(calls, 2);
   assert.equal(view.busy, false);
-  assert.equal(PROMPT_VERSION, 'system-v2.10');
+  assert.equal(PROMPT_VERSION, 'system-v3.0');
   assert.match(received[0].content!, /确认后进入人工审核，审核通过后再退款/);
   assert.match(received[0].content!, /只按本次工具结果提供的队列、position 和 eta_minutes 说明等待情况/);
   assert.match(received[0].content!, /position 表示排在顾客前面等待的人数，直接说“前面 N 位”，N 原样取 position/);

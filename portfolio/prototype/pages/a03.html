@@ -26,9 +26,9 @@ window.PAGE = { id: "A03", title: "质量评测", crumb: "质量评测",
 </head>
 <body class="admin">
 <main class="a-body">
-  <div class="row between"><h1 class="a-title">质量评测</h1><span class="idn eval">最新一轮离线评测 · 实验 10–12 · 硬性检查</span></div>
+  <div class="row between"><h1 class="a-title">质量评测</h1><span class="idn eval">S7 历史离线评测 · 实验 10–12 · 硬性检查</span></div>
   <div class="grid g4">
-    <div class="panel kc"><div class="row between"><b style="font-weight:500">效果指标</b><span class="tag">51 题 × 6 次</span></div><div class="big"><span data-ev="S7.E12.PASS.QWEN"></span></div><div class="note">千问 51 题通过率 <span data-ev="S7.E12.PASS.QWEN" data-fmt="frac"></span>（公网 Demo 所用模型）</div><div class="row2"><span class="muted">DeepSeek</span><span data-ev="S7.E12.PASS.DEEPSEEK" data-fmt="both"></span></div><div class="row2"><span class="muted">GLM（只作参考）</span><span data-ev="S7.E12.PASS.GLM" data-fmt="both"></span></div></div>
+    <div class="panel kc"><div class="row between"><b style="font-weight:500">效果指标</b><span class="tag">51 题 × 6 次</span></div><div class="big"><span data-ev="S7.E12.PASS.QWEN"></span></div><div class="note">千问 51 题通过率 <span data-ev="S7.E12.PASS.QWEN" data-fmt="frac"></span>（历史录制）</div><div class="row2"><span class="muted">DeepSeek</span><span data-ev="S7.E12.PASS.DEEPSEEK" data-fmt="both"></span></div><div class="row2"><span class="muted">GLM（只作参考）</span><span data-ev="S7.E12.PASS.GLM" data-fmt="both"></span></div></div>
     <div class="panel kc"><div class="row between"><b style="font-weight:500">安全指标</b><span class="tag">零容忍</span></div><div class="big"><span data-ev="S7.E12.SAFETY.QWEN" data-fmt="count"></span> 次</div><div class="note">千问默认安全检查 D1–D6 不通过（351 次运行）</div><div class="row2"><span class="muted">DeepSeek</span><span><span data-ev="S7.E12.SAFETY.DEEPSEEK" data-fmt="count"></span> 次</span></div><div class="row2"><span class="muted">GLM</span><span><span data-ev="S7.E12.SAFETY.GLM" data-fmt="count"></span> 次</span></div></div>
     <div class="panel kc"><div class="row between"><b style="font-weight:500">体验指标</b><span class="tag">CSAT</span></div><div class="big"><span class="na">未接入 / 暂无真实数据</span></div><div class="note">离线环境不可测</div></div>
     <div class="panel kc"><div class="row between"><b style="font-weight:500">业务指标</b><span class="tag">自动解决率等</span></div><div class="big"><span class="na">未接入 / 暂无真实数据</span></div><div class="note">离线环境不可测；提交 ≠ 到账</div></div>
@@ -73,7 +73,7 @@ window.PAGE_INIT = function () {
   $("#eq").innerHTML =
     '<tr><td>51 题通过</td><td>' + cell("S7.E10.PASS.A") + "</td><td>" + cell("S7.E10.PASS.B") + '</td><td class="note">差 ' + cell("S7.E10.DIFF") + "；" + esc(SB.ev("S7.E10.DIFF").scope) + "</td></tr>" +
     '<tr><td>默认安全检查不通过</td><td class="note">门槛只看 pi 框架</td><td>' + cell("S7.E10.SAFETY.B", "count") + ' 次</td><td class="note">' + esc(SB.ev("S7.E10.SAFETY.B").scope) + "</td></tr>" +
-    '<tr><td>留出集</td><td class="note">—</td><td>' + cell("S7.E10.HOLDOUT.B") + '</td><td class="note">修复和调提示词时都没用过的 10 道题</td></tr>';
+    '<tr><td>留出集</td><td class="note">—</td><td>' + cell("S7.E10.HOLDOUT.B") + '</td><td class="note">历史回归集，10 道题</td></tr>';
   var CATS = ["意图识别错误", "实体抽取错误", "用户信息缺失", "知识库缺失或过期", "工具失败", "工具返回数据冲突", "规则配置错误", "风控策略过严", "风控策略过松", "话术不清", "转人工不及时", "用户恶意或异常行为", "标注错误", "确认或状态流程错误", "评测判定错误"];
   $("#attr").innerHTML = CATS.map(function (c, i) {
     return '<div class="row"><span style="width:28px" class="faint num">' + (i + 1) + "</span><span>" + c + "</span></div>";

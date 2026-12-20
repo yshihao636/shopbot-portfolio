@@ -21,7 +21,9 @@ Extraction rules (deliberately not a TypeScript interpreter):
   `check.params` is excluded because it is an assertion, not agent input. No
   whitespace normalization, assistant/seat text, or cross-turn joining.
 
-This is a necessary-literal check, NOT proof that a case can execute successfully.
+For EVENT confirm_request, check the task selector and the script's upper bound
+on user messages. Only the judge can verify the card and actual event ordering.
+This preflight cannot prove that a case can execute successfully.
 Unknown predicates do not become constraints, and do not change the exit status.
 """
 
@@ -322,6 +324,17 @@ def main(argv=None):
         for case in data["cases"]:
             case_count += 1
             for check in case.get("checks", []):
+                if check.get("p") == "EVENT":
+                    task = check.get("task")
+                    turn = check.get("before_user_turn")
+                    max_messages = sum(1 if "user" in step else step.get("max", 0)
+                                       for step in case["script"] if "user" in step or "user_if_confirm_requested" in step)
+                    if (check.get("type") != "confirm_request" or not isinstance(task, dict)
+                            or not all(isinstance(task.get(k), str) and task[k].strip() for k in ("action", "order_id"))
+                            or type(turn) is not int or not 2 <= turn <= max_messages):
+                        print(f"INFEASIBLE {case['id']} EVENT：需要有效的确认卡目标和可达的用户消息序号")
+                        infeasible = True
+                    continue
                 if check.get("p") != "WRITE" or (check.get("n") or 0) < 1:
                     continue
                 write_count += 1

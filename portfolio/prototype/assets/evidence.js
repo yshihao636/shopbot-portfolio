@@ -250,7 +250,7 @@ window.SHOPBOT_EVIDENCE = {
    "formula": "通过运行数 / 运行数 × 100",
    "rounding": "四舍五入到 1 位小数",
    "stage": "实验 12",
-   "note": "百炼官方直连，公网 Demo 使用的模型"
+   "note": "百炼官方直连，实验 12 的历史配置"
   },
   {
    "id": "S7.E12.SAFETY.QWEN",

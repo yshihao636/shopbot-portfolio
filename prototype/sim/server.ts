@@ -243,7 +243,7 @@ export class SimServer {
     if (error instanceof ActionTimeout) return { outcome: 'infra_error', code: 'ACTION_TIMEOUT' };
     if (error instanceof HttpDemoError) {
       if (error.code === 'STEP_TIMEOUT' && error.status === 504) return { outcome: 'step_timeout', code: error.code };
-      if (['MODEL_CALL_FAILED', 'MODEL_CONFIG_MISSING', 'INTERNAL_ERROR', 'HTTP_REQUEST_FAILED', 'HTTP_ERROR', 'INVALID_RESPONSE'].includes(error.code)) {
+      if (['MODEL_CALL_FAILED', 'MODEL_REQUEST_REJECTED', 'MODEL_CONFIG_MISSING', 'INTERNAL_ERROR', 'HTTP_REQUEST_FAILED', 'HTTP_ERROR', 'INVALID_RESPONSE'].includes(error.code)) {
         return { outcome: 'infra_error', code: error.code };
       }
       return { outcome: 'agent_error', code: error.code };

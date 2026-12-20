@@ -1,4 +1,6 @@
 import json
+import io
+from contextlib import redirect_stdout
 import math
 import sys
 import tempfile
@@ -131,6 +133,41 @@ class Decisions(unittest.TestCase):
         self.assertTrue(out["equivalent"])
         self.assertEqual(out["completion"]["b"]["incomplete"], 1)
         self.assertAlmostEqual(out["completion"]["incomplete_rate_diff"], 1 / 306)
+
+    def test_dataset_identity_all_commands_and_case_changes(self):
+        a = self.batches("a", self.base)
+        changed = dict(self.base, Q00=[False]*6, Q01=[True]*3 + [False]*3, Q50=[True]*6)
+        b = self.batches("b", changed)
+        self.assertIsNone(ec.check_datasets(a)["identity"])
+
+        def manifest(d, sha):
+            Path(d, "manifest.json").write_text(json.dumps({
+                "configuration": {"cases_path": r"cases\fixed.json"}, "sha256": {"fixed.json": sha}}))
+
+        manifest(a[0], "one")
+        with self.assertRaises(ValueError):
+            ec.check_datasets(a)
+        manifest(a[1], "one")
+        self.assertEqual(ec.check_datasets(a)["identity"]["cases_sha256"], "one")
+        for d in b:
+            manifest(d, "two")
+        for args in (["equiv", "--a", *a, "--b", *b], ["lower", "--a", *a, "--b", *b, "--threshold", "0"],
+                     ["models", "--group", "a=" + ",".join(a), "--group", "b=" + ",".join(b)],
+                     ["simulate", "--truth", *a, *b, "--targets", "Q50", "--sims", "2"]):
+            with self.assertRaises(ValueError):
+                ec.main(args)
+            with redirect_stdout(io.StringIO()) as buf:
+                ec.main(args + ["--allow-mixed-datasets"])
+            out = json.loads(buf.getvalue())
+            self.assertTrue(out["dataset"]["mixed"])
+            if args[0] != "simulate":
+                self.assertIn("按题聚类", out["generalization_note"])
+            if args[0] in ("equiv", "lower"):
+                self.assertEqual(len(out["per_case"]), 51)
+                self.assertEqual(out["regression_count"], 2)
+                self.assertEqual([r["delta"] for r in out["regressions"]], [-1, -.5])
+                self.assertEqual(out["improvement_count"], 1)
+                self.assertEqual(out["improvements"][0]["case_id"], "Q50")
 
     def test_duplicate_batch_rejected(self):
         d = self.batches("a", self.base)

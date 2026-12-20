@@ -74,3 +74,15 @@
 .top-links a { color: #0f766e; text-decoration: none; }
 .top-links a:hover { text-decoration: underline; }
 .quota { font-size: 12px; color: #0f766e; font-weight: 600; }
+
+.portfolio .configuration, .portfolio .scenarios, .portfolio .composer,
+.portfolio #export, .portfolio #replay-exit, .portfolio #replay-open { display: none; }
+.portfolio .top-actions { flex-wrap: wrap; }
+.portfolio .top-links { font-size: 14px; }
+@media (max-width: 650px) {
+  .portfolio .replay-bar { margin: 10px 12px 0; display: grid; grid-template-columns: auto 1fr auto; }
+  .portfolio .replay-bar select { grid-column: span 2; min-width: 0; width: 100%; }
+  .portfolio #replay-step { min-width: 0; font-size: 12px; text-align: center; }
+  .portfolio .replay-note { grid-column: 1 / -1; }
+  .portfolio .chat-panel, .portfolio .chain-panel { height: 68dvh; }
+}

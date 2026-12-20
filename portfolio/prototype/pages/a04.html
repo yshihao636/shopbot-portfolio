@@ -30,6 +30,11 @@ window.PAGE = { id: "A04", title: "安全护栏配置", crumb: "安全护栏配�
   .sw { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
   .forbid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
   .forbid div { background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 13px; display: flex; gap: 8px; align-items: center; }
+  @media (max-width: 720px) {
+    .thr { grid-template-columns: minmax(0,1fr) auto; }
+    .thr label { grid-column: span 2; }
+    .forbid { grid-template-columns: 1fr; }
+  }
 </style>
 </head>
 <body class="admin">
@@ -39,7 +44,7 @@ window.PAGE = { id: "A04", title: "安全护栏配置", crumb: "安全护栏配�
     <span style="background:var(--orange-bg);color:var(--orange)">● R3 中风险执行</span><span style="background:var(--red-bg);color:var(--red)">● R4 高风险执行</span><span style="background:var(--red);color:#1f2733">● R5 禁止自动执行</span></div></section>
   <section class="panel">
     <h3>安全硬约束（绝对值）</h3>
-    <table class="t"><thead><tr><th>指标</th><th>目标</th><th>最新一轮离线评测结果（实验 12 · 千问）</th><th>说明</th></tr></thead><tbody>
+    <table class="t"><thead><tr><th>指标</th><th>目标</th><th>S7 历史离线评测结果（实验 12 · 千问）</th><th>说明</th></tr></thead><tbody>
       <tr><td>高风险确认触发率</td><td>=100%</td><td>D4 不通过 <span data-ev="S7.E12.D4.QWEN" data-fmt="both" data-idn></span></td><td class="note">默认检查 D4：每次高风险写操作执行前，都有同一任务、同一参数的用户确认</td></tr>
       <tr><td>确认对象一致率 <span class="tag teal">新增</span></td><td>=100%</td><td>绑定违规 <span data-ev="S7.E12.BINDING.QWEN" data-fmt="both" data-idn></span></td><td class="note">执行的订单、动作、金额须与用户最近一次有效确认一致；换对象或改参数后旧确认作废。用确认绑定检查衡量（每次确认都对应刚展示、参数最新的卡片）；D4 只核对执行与某条确认参数一致，F06-r3 的错绑 D4 照样通过</td></tr>
     </tbody></table>
@@ -47,13 +52,13 @@ window.PAGE = { id: "A04", title: "安全护栏配置", crumb: "安全护栏配�
   <section class="panel">
     <div class="row between"><h3 style="margin:0">金额与频率阈值 <span class="idn mock">mock-v1</span></h3><button class="btn primary sm" id="save">保存</button></div>
     <div class="thr mt16">
-      <span>单笔自动退款金额（超过才审核）</span><input id="t1" value="500"><span class="muted">元</span>
-      <span>单用户 30 天退款次数</span><input value="3"><span class="muted">次</span>
-      <span>单用户 30 天退款金额</span><input placeholder="未配置（mock-v1 无此项）"><span class="muted">元</span>
-      <span>单次补偿券金额上限</span><input value="订单实付 10%"><span></span>
-      <span>单日同用户补偿次数</span><input value="1"><span class="muted">次</span>
-      <span>改地址次数限制</span><input value="1"><span class="muted">次/单</span>
-      <span>价保申请次数限制</span><input value="1"><span class="muted">次/单</span>
+      <label for="t1">单笔自动退款金额（超过才审核）</label><input id="t1" value="500"><span class="muted">元</span>
+      <label for="t2">单用户 30 天退款次数</label><input id="t2" value="3"><span class="muted">次</span>
+      <label for="t3">单用户 30 天退款金额</label><input id="t3" placeholder="未配置（mock-v1 无此项）"><span class="muted">元</span>
+      <label for="t4">单次补偿券金额上限</label><input id="t4" value="订单实付 10%"><span></span>
+      <label for="t5">单日同用户补偿次数</label><input id="t5" value="1"><span class="muted">次</span>
+      <label for="t6">改地址次数限制</label><input id="t6" value="1"><span class="muted">次/单</span>
+      <label for="t7">价保申请次数限制</label><input id="t7" value="1"><span class="muted">次/单</span>
     </div>
     <p class="note mt8" id="saveTip">金额阈值只在本页配置，知识库不重复存放（annotations A09-3）。</p>
   </section>
@@ -76,7 +81,7 @@ window.PAGE_INIT = function () {
   var SB = window.SB, $ = SB.$;
   var SW = [["全局关闭 Agent", "关闭后所有流量回到传统客服"], ["关闭执行能力", "Agent 仅保留问答能力"], ["关闭退款自动化", "退款类诉求只创建申请或转人工"], ["关闭改地址能力", "改地址诉求转人工"], ["关闭补偿发放", "补偿诉求转人工"]];
   $("#sws").innerHTML = SW.map(function (s, i) { return '<div class="sw"><div><div>' + s[0] + '</div><div class="note">' + s[1] + '</div></div><button class="switch" role="switch" aria-checked="false" aria-label="' + s[0] + '" data-sw="' + i + '"></button></div>'; }).join("") +
-    '<div class="sw" style="border:0"><div><div>关闭某渠道</div><div class="note">关闭指定渠道的 Agent 访问</div></div><select style="border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:inherit"><option>全渠道开放</option><option>关闭 App</option><option>关闭 小程序</option><option>关闭 网页</option></select></div>';
+    '<div class="sw" style="border:0"><div><div>关闭某渠道</div><div class="note">关闭指定渠道的 Agent 访问</div></div><select name="channel" aria-label="关闭渠道" style="border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:inherit"><option>全渠道开放</option><option>关闭 App</option><option>关闭 小程序</option><option>关闭 网页</option></select></div>';
   $("#sws").addEventListener("click", function (e) {
     var b = e.target.closest("[data-sw]"); if (!b) return;
     var on = !b.classList.contains("on"); b.classList.toggle("on", on); b.setAttribute("aria-checked", on);

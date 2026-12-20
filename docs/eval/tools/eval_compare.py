@@ -36,6 +36,29 @@ _N = NormalDist()
 
 # ---------- 读入 ----------
 
+def check_datasets(batch_dirs, allow_mixed=False):
+    batches, identities = [], set()
+    for directory in map(Path, batch_dirs):
+        path = directory / "manifest.json"
+        identity = None
+        if path.is_file():
+            manifest = json.loads(path.read_text(encoding="utf-8"))
+            config = manifest["configuration"]
+            name = config.get("cases_file") or Path(config["cases_path"].replace("\\", "/")).name
+            digest = manifest["sha256"].get(name)
+            if not name or not digest:
+                raise ValueError(f"{directory.name} 缺少题集文件名或哈希")
+            identity = dict(cases_file=name, cases_sha256=digest)
+            identities.add((name, digest))
+        else:
+            identities.add(None)
+        batches.append(dict(batch=directory.name, dataset=identity))
+    mixed = len(identities) > 1
+    if mixed and not allow_mixed:
+        raise ValueError("题集不一致或部分批次缺 manifest，拒绝混聚；如需探索请显式传 --allow-mixed-datasets")
+    return dict(identity=None if mixed or not batches else batches[0]["dataset"], mixed=mixed, batches=batches)
+
+
 def load_runs(batch_dirs, metric="hard_pass", cases=None):
     """返回 {case_id: [0/1, ...]} 与 terminated 计数。"""
     per_case: dict[str, list[int]] = {}
@@ -272,6 +295,19 @@ def simulate(truth, targets, n=6, sims=20000, seed=20261124, margin=0.06,
 
 # ---------- CLI ----------
 
+def case_changes(ca, cb):
+    rows = []
+    for cid in common_cases(ca, cb):
+        a, na = ca[cid]
+        b, nb = cb[cid]
+        rows.append(dict(case_id=cid, a_passed=a, a_runs=na, a_rate=a/na,
+                         b_passed=b, b_runs=nb, b_rate=b/nb, delta=b/nb - a/na))
+    down = sorted((r for r in rows if r["delta"] < 0), key=lambda r: r["delta"])
+    up = sorted((r for r in rows if r["delta"] > 0), key=lambda r: -r["delta"])
+    return dict(per_case=rows, regressions=down, improvements=up,
+                regression_count=len(down), improvement_count=len(up))
+
+
 def _cases_arg(s):
     return None if not s else set(x.strip() for x in s.split(",") if x.strip())
 
@@ -281,6 +317,7 @@ def main(argv=None):
     sp = ap.add_subparsers(dest="cmd", required=True)
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--metric", default="hard_pass")
+    common.add_argument("--allow-mixed-datasets", action="store_true")
     common.add_argument("--cases", default="", help="逗号分隔的题目子集")
 
     e = sp.add_parser("equiv", parents=[common])
@@ -313,6 +350,11 @@ def main(argv=None):
                    help="真值是否做 (x+0.5)/(n+1) 平滑；观测为 0/n、n/n 的题不平滑时视为永不波动")
 
     args = ap.parse_args(argv)
+    if args.cmd == "models":
+        directories = [d for group in args.group for d in group.partition("=")[2].split(",") if d]
+    else:
+        directories = args.truth if args.cmd == "simulate" else args.a + args.b
+    dataset = check_datasets(directories, args.allow_mixed_datasets)
     cases = _cases_arg(args.cases)
     if args.cmd in ("equiv", "lower"):
         ra, ta = load_runs(args.a, args.metric, cases)
@@ -322,6 +364,7 @@ def main(argv=None):
             out = equivalence(ca, cb, args.margin, args.alpha)
         else:
             out = lower_bound(ca, cb, args.threshold, args.alpha, args.min_diff)
+        out.update(case_changes(ca, cb))
         out["completion"] = {"a": completion(ta), "b": completion(tb)}
         out["completion"]["incomplete_rate_diff"] = (out["completion"]["b"]["incomplete_rate"]
                                                      - out["completion"]["a"]["incomplete_rate"])
@@ -343,10 +386,17 @@ def main(argv=None):
                        rest_margin=args.rest_margin)
         out["smooth"] = args.smooth
         out["truth_batches"] = args.truth
+    out["dataset"] = dataset
+    if args.cmd != "simulate":
+        out["generalization_note"] = ("分层区间只反映固定 K 题内的运行波动，按题聚类区间另计题间差异。"
+                                      "固定题集结果不能外推为未见题集的真实通过率。")
     json.dump(out, sys.stdout, ensure_ascii=False, indent=2)
     sys.stdout.write("\n")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except ValueError as error:
+        sys.exit(str(error))

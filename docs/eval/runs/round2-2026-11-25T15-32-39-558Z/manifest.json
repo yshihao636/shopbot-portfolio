@@ -52,7 +52,7 @@
     ],
     "runs": 3,
     "concurrency": 2,
-    "cases_path": "D:\\shopbot1\\docs\\eval\\cases-holdout-v2.json",
+    "cases_path": "docs/eval/cases-holdout-v2.json",
     "cases_file": "cases-holdout-v2.json",
     "runner_step_timeout_ms": 210000,
     "backend_step_timeout_ms": 180000

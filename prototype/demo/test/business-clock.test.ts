@@ -79,7 +79,9 @@ test('one business clock reaches scripted model and mock state at the frozen pri
       const results = requests[1].filter(message => message.role === 'tool').map(message => JSON.parse(message.content!));
       assert.equal(results.length, 4);
       assert.equal(results[0].data.price_protect_until, '11-14');
-      assert.equal(results[1].data.allowed, true, 'the frozen mock has no date-based eligibility rule');
+      const expired = now === '2026-11-15T00:00:00+08:00';
+      assert.equal(results[1].data.allowed, !expired);
+      assert.equal(results[1].data.rule_id, expired ? 'T08-price-protect-window' : 'T08-price-protect-count');
       assert.equal(results[2].data.activity, '11.11 活动，至 11-12');
       assert.equal(results[3].data.estimated_delivery, '11-12');
       assert.ok(view.events.length > 0);
